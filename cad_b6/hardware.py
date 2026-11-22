@@ -521,6 +521,10 @@ ORGANIC_PADS = {
     "panel_top_R": ("rib_B_right", (150.0, 348.0, 234.0), (0.0, 1.0, 0.0), "rear_panel"),
     "panel_top_L": ("rib_B_left", (-150.0, 348.0, 234.0), (0.0, 1.0, 0.0), "rear_panel"),
 }
+# Revision 20, stage A (docs/plans/layer-split.md): the joints between the segments of the organic layer's piece `main`. Each is a half-lap on a bone closed by one M3 with a washer
+# into an insert; it clamps ORGANIC_PAD_H under the washer, as a pad does, so its screw is the pads' (frame_v0.screw_fit). No hole of a joint is in a skeleton part. Where each
+# stands follows the bones, so it is organic_frame.JOINTS; this is the list of names, which the bill of fasteners counts (check 15).
+ORGANIC_JOINTS = ("lip_L", "card_L", "low_L", "post_L", "rail_L", "sweep_L", "lip_R", "card_R", "low_R", "post_R", "rail_R", "sweep_R", "tie3_L")
 
 
 def cpu_block_solid() -> Solid:

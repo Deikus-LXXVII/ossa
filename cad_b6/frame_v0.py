@@ -1841,6 +1841,9 @@ def _build_frame():
     fastener("organic", ", ".join(dict.fromkeys(part for parts_ in by_piece.values() for part in parts_)), m3(hw.ORGANIC_PAD_H), len(hw.ORGANIC_PADS),
              f"the organic layer's pads (hw.ORGANIC_PADS): " + "; ".join(f"{len(v)} for the piece {k} on {', '.join(dict.fromkeys(v))}" for k, v in by_piece.items())
              + f"; one pilot each along minus the pad's normal into the part's face, through a {hw.ORGANIC_PAD_H:g} mm pad; the screw and the pad are in organic_frame.py")
+    fastener("organic joints", "the organic layer's segments", m3(hw.ORGANIC_PAD_H), len(hw.ORGANIC_JOINTS),
+             f"revision 20: the joints between the segments of the layer's piece main (hw.ORGANIC_JOINTS), each a half-lap that clamps {hw.ORGANIC_PAD_H:g} mm under the washer, "
+             f"as a pad does, into an insert in the other half; no hole in a skeleton part; where each stands is organic_frame.JOINTS, the cut organic_split.py")
     return parts, neck_prims
 
 
@@ -3578,6 +3581,26 @@ def check_screws(parts, hardware, failures):
         n, items = bill.get(r["length"], (0, {}))
         items[r["item"]] = items.get(r["item"], 0) + 1
         bill[r["length"]] = (n + 1, items)
+    # Revision 20 (docs/plans/layer-split.md, stage A): the organic layer's joints have no pilot in the solids. Each clamps hw.ORGANIC_PAD_H under its washer into an insert, as a pad
+    # does, so they enter the bill, the inserts and the washers by their count (hw.ORGANIC_JOINTS), and their one screw is judged by the rule every pilot's is
+    joints = None
+    if hw.ORGANIC_JOINTS:
+        n_j = len(hw.ORGANIC_JOINTS)
+        where = f"the organic layer's {n_j} joints (hw.ORGANIC_JOINTS)"
+        length, entry, _relief = screw_fit(hw.ORGANIC_PAD_H)
+        engaged = engaged_thread(entry)
+        if entry < hw.SCREW_ENGAGE_MIN - FIT_EPS:
+            failures.append(f"CHECK15 {where}: M3 x {length} enters the insert {entry:.2f} mm, needs {hw.SCREW_ENGAGE_MIN:g}")
+        if entry > hw.M3_PILOT_DEPTH - hw.SCREW_BOTTOM_GAP + FIT_EPS:
+            failures.append(f"CHECK15 {where}: M3 x {length} stops {hw.M3_PILOT_DEPTH - entry:.2f} mm from the bottom of the hole ({hw.M3_PILOT_DEPTH:g} deep), needs {hw.SCREW_BOTTOM_GAP:g}")
+        if engaged < hw.SCREW_ENGAGE_MIN - FIT_EPS:
+            failures.append(f"CHECK15 {where}: M3 x {length} engages {engaged:.2f} mm of thread (the insert is {hw.M3_INSERT_LEN:g} mm long), needs {hw.SCREW_ENGAGE_MIN:g}")
+        inserts += n_j
+        washers += n_j
+        n, items = bill.get(length, (0, {}))
+        items["organic joint"] = items.get("organic joint", 0) + n_j
+        bill[length] = (n + n_j, items)
+        joints = dict(count=n_j, length=length, stack=hw.ORGANIC_PAD_H, entry=entry, engaged=engaged)
     for length, (n, _) in sorted(bill.items()):
         if n > hw.STOCK_SHARE * hw.M3_SCREW_STOCK[length] + FIT_EPS:
             failures.append(f"CHECK15 M3 x {length}: {n} needed, the owner has {hw.M3_SCREW_STOCK[length]} and the model may use {hw.STOCK_SHARE:g} of them ({hw.STOCK_SHARE * hw.M3_SCREW_STOCK[length]:g})")
@@ -3586,7 +3609,7 @@ def check_screws(parts, hardware, failures):
     if washers > hw.STOCK_SHARE * hw.M3_WASHER_STOCK + FIT_EPS:
         failures.append(f"CHECK15 {washers} M3 washers needed, the owner has {hw.M3_WASHER_STOCK} and the model may use {hw.STOCK_SHARE:g} of them ({hw.STOCK_SHARE * hw.M3_WASHER_STOCK:g})")
     tightest = min(rows, key=lambda r: r["margin"]) if rows else None
-    return dict(rows=rows, bill=bill, inserts=inserts, washers=washers, tightest=tightest)
+    return dict(rows=rows, bill=bill, inserts=inserts, washers=washers, tightest=tightest, joints=joints)
 
 
 COUNTERBORE_TOL = 0.1    # mm: the material measured under a hardware screw's head against the floor the counterbore was made to leave
@@ -4267,8 +4290,12 @@ def format_report(hardware, parts, res, memo=None):
     w(f"  Всего {nscrew} винтов M3, {sc['washers']} шайб M3 (у владельца {hw.M3_WASHER_STOCK}, допустимо {hw.STOCK_SHARE * hw.M3_WASHER_STOCK:.0f}), "
       f"{sc['inserts']} вставок M3 (у владельца {hw.M3_INSERT_STOCK}, допустимо {hw.STOCK_SHARE * hw.M3_INSERT_STOCK:.0f}): {nscrew} под винты с известной длиной и {sc['inserts'] - nscrew} под винты модуля front_io (PLACEHOLDER, свои).")
     w(f"  Резьба в зацеплении (ревизия 15: вставка владельца {hw.M3_INSERT_LEN:g} x {hw.M3_INSERT_OD:g} мм, замер 17.11.2026) = min(вход, {hw.M3_INSERT_LEN:g}); проверка 15 требует не меньше {hw.SCREW_ENGAGE_MIN:g}:")
+    jt = sc.get("joints")
+    if jt:
+        w(f"  Стыки органического слоя (ревизия 20, hw.ORGANIC_JOINTS): {jt['count']} винтов M3 x {jt['length']} с шайбой, зажимают {jt['stack']:g} мм, как площадка; во вставку входит {jt['entry']:.2f} мм. "
+          f"Пилотов в деталях каркаса у них нет, в ведомость, вставки и шайбы они входят своим числом.")
     for length in sorted(sc["bill"]):
-        eng = [r["engaged"] for r in sc["rows"] if r["length"] == length]
+        eng = [r["engaged"] for r in sc["rows"] if r["length"] == length] + ([jt["engaged"]] * jt["count"] if jt and jt["length"] == length else [])
         w(f"    M3 x {length:<3d} {len(eng):3d} стыков: {min(eng):.2f}..{max(eng):.2f} мм" + (f", ровно {hw.SCREW_ENGAGE_MIN:g} мм: {sum(1 for e in eng if abs(e - hw.SCREW_ENGAGE_MIN) < 1e-6)}" if any(abs(e - hw.SCREW_ENGAGE_MIN) < 1e-6 for e in eng) else ""))
     w(f"    винты модуля front_io ({sc['inserts'] - nscrew} вставок): своих винтов модуля, длина и стык не известны (PLACEHOLDER), резьба в зацеплении не посчитана.")
     reliefs = [r for r in sc["rows"] if r["relief"] > 0]

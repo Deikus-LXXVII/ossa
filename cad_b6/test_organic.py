@@ -18,6 +18,11 @@ Revision 19 (docs/plans/front-and-outline.md, parts B, E, F): material in front 
 finds a strand cut through and a cross-thread whose strand is gone, and the undamaged layer's films have none torn; organic_frame.build_whole builds a film across an empty box
 without the members that cross it and with none torn; organic_frame.bone_cut_failures fails a bone taken out of the field and a bone bitten for 40 mm in one run, and passes today's.
 
+Revision 20, stage A (docs/plans/layer-split.md): organic_split.py's cut of `main` into segments and its checks (split_cases): a bridge between two segments outside a zone, a bone of a
+segment cut through, a pad given to another segment, a joint's head in the segment that goes on first, a notch in a knot, a hole in a screw's column, the layer or a hose in a driver's
+way, two segments merged into one that fits no position on the bed, loose bits over and under 20 mm3, a joint naming a segment the field does not have, no joint at all, and the
+bed's limit; the undamaged field passes all of them. They replace the case that reported `main` against the bed without judging it.
+
 One line per case: PASS/FAIL, name, the failure that was expected, what was reported. Exit status 1 if any case fails, or if the number of cases is not EXPECTED_CASES.
 """
 from __future__ import annotations
@@ -38,8 +43,9 @@ import organic_frame as of  # noqa: E402
 
 FIELD = os.path.join(os.path.dirname(HERE), "out", "organic", "field.npz")
 # The number of cases a run records, pinned so that a reviewer sees it change in the diff that adds or removes cases (quick: the field and piece cases only).
-EXPECTED_CASES = {"quick": 52, "full": 74}       # revision 18: 32 and 51 before; the plug's room, the four new checks of the saved arrays, the cross-threads' rule, and in the full run the probes' solver cases.
+EXPECTED_CASES = {"quick": 82, "full": 104}       # revision 18: 32 and 51 before; the plug's room, the four new checks of the saved arrays, the cross-threads' rule, and in the full run the probes' solver cases.
                                                  # Revision 19: 43 and 65 before; nine added (the layer's front limit; five of whole strands and cross-threads; three of bones that vanish)
+                                                 # Revision 20, stage A: 52 and 74 before; thirty-one added (organic_split's cut and checks, its exit status, and after the review the paths that had no case and organic_frame.joint_driver_checks), one replaced by them (main reported, not judged, against the bed)
 RESULTS: list[tuple[bool, str]] = []
 
 
@@ -363,10 +369,7 @@ def piece_cases(f):
     case(f"the rear panel made {of.bed_fit(g['d_rear_panel'], xs, ys, zs)['height']:.1f} mm tall (it is printed standing)",
          "ORGANIC_PIECES rear_panel does not fit the bed ... tall", of.bed_checks(g)[1] if top < len(zs) else ["the grid is too low for this case"],
          "ORGANIC_PIECES rear_panel does not fit the bed at any whole degree", "mm tall")
-    ext = of.piece_extents(f["d_main"], xs, ys, zs)
-    check("main, which is not split yet, is wider than the bed and is reported, not failed", max(hi - lo for lo, hi in ext) > of.frame_v0.MAX_PART and not of.bed_checks(f)[1]
-          and any("main" in l_ and "не проверяется" in l_ for l_ in of.bed_checks(f)[0]), f"main over {of.frame_v0.MAX_PART:g}, no failure, a report line",
-          f"main {max(hi - lo for lo, hi in ext):.1f} mm; failures {of.bed_checks(f)[1] or 'none'}")
+    # revision 20: main is printed as segments and judged against the bed in organic_split.py (split_cases: every segment in some position, a merged segment fits none, the limit bites)
     h0 = f["heads"][0]
 
     def in_head(d):                                      # a lump of the panel 20 mm behind the first screw head, on its axis
@@ -393,6 +396,204 @@ def piece_cases(f):
          of.piece_checks(dict(f, pad_piece=f["pad_piece"][:-1]))[1], f"ORGANIC_PIECES the pad {names[-1]} names no piece")
     case("a field that names the piece main and holds no d_main", "ORGANIC_PIECES the field names the piece main but has no field d_main",
          of.piece_checks({k: f[k] for k in f if k != "d_main"})[1], "ORGANIC_PIECES the field names the piece main but has no field d_main")
+
+
+def split_cases(f):
+    """Revision 20, stage A (docs/plans/layer-split.md): organic_split's cut of `main` into segments and its checks, each on a damaged copy of the saved arrays."""
+    import organic_split as osp
+    from scipy.spatial import cKDTree
+    lim = of.frame_v0.MAX_PART
+    _lines, fails, res = osp.split_checks(f)
+    names, seg, zone = res["names"], res["seg"], res["zone"]
+    js = {j["name"]: j for j in res["joints"]}
+    _l, _fl, fits = osp.bed_checks(f)
+    check(f"the undamaged layer passes organic_split: {len(names)} segments, {len(js)} joints, every knot, column and driver's way whole and free, every segment on the bed in some position",
+          not fails and names == list(of.SEGMENTS) and sorted(js) == sorted(hw.ORGANIC_JOINTS) and set(fits) == set(names)
+          and all(any(max(v[0]) <= lim and v[1] <= lim for v in ps.values()) for ps in fits.values()),
+          "no failure; SEGMENTS' eight names; hw.ORGANIC_JOINTS' thirteen joints; each segment fits in some position", f"{fails or 'none'}; {names}; {sorted(js)}")
+    xs, ys, zs = (np.asarray(f[k], dtype=float) for k in ("xs", "ys", "zs"))
+
+    def outside(name):                                   # the voxels of a segment outside every zone, and their centres
+        idx = np.argwhere((seg == names.index(name)) & (zone < 0))
+        return idx, np.stack([xs[idx[:, 0]], ys[idx[:, 1]], zs[idx[:, 2]]], axis=1)
+    ia, pa = outside("post_R")
+    ib, pb = outside("rail_R")
+    dd, kk = cKDTree(pb).query(pa)
+    i = int(np.argmin(dd))
+    A, B = ia[i], ib[kk[i]]
+
+    def bridge(d):                                       # a bar 3 voxels thick from post_R's voxel nearest rail_R to rail_R's (the right post's foot and the rail do not join)
+        for t in np.linspace(0.0, 1.0, 2 * int(np.abs(B - A).max()) + 1):
+            c = np.round(A + (B - A) * t).astype(int)
+            d[c[0] - 1:c[0] + 2, c[1] - 1:c[1] + 2, c[2] - 1:c[2] + 2] = -1.0
+    case(f"a bridge of solid voxels outside the zones from post_R to rail_R ({dd[i]:.1f} mm, X {pa[i][0]:.1f}, Y {pa[i][1]:.1f}, Z {pa[i][2]:.1f})",
+         "ORGANIC_SEGMENTS rail_R and post_R are joined outside a joint", osp.segment_checks(damaged_piece(f, "main", bridge))[1], "ORGANIC_SEGMENTS rail_R and post_R are joined outside a joint")
+    post = of.front_sweep(1)
+    p110 = np.array(of.at_z(post[0], post[3], 110.0))
+
+    def sever(d):                                        # the right front post cut through at Z 110, between front_low (Z 60) and the post's joint (Z 150)
+        sl, m = ball_mask(f, p110, 12.0)
+        d[sl] = np.where(m, np.maximum(d[sl], 1.0), d[sl])
+    case(f"the right front post cut through at Z 110 (X {p110[0]:.1f}, Y {p110[1]:.1f}): post_R falls in two bodies", "ORGANIC_SEGMENTS post_R is not one body",
+         osp.segment_checks(damaged_piece(f, "main", sever))[1], "ORGANIC_SEGMENTS post_R is not one body")
+    pnames = [str(n) for n in f["names"]]
+    ps = [str(x) for x in f["pad_segment"]]
+    ps[pnames.index("front_post_R")] = "rail_R"
+    case("the pad front_post_R's row given to rail_R", "ORGANIC_SEGMENTS the pad front_post_R is meant for rail_R, and its join point ... is in post_R",
+         osp.segment_checks(dict(f, pad_segment=np.array(ps)))[1], "ORGANIC_SEGMENTS the pad front_post_R is meant for rail_R", "is in post_R")
+    jnames = [str(n) for n in f["joint_names"]]
+    heads = [str(x) for x in f["joint_head"]]
+    heads[jnames.index("post_R")] = "post_R"
+    case("the joint post_R with its head in post_R, which goes on before corner_R", "ORGANIC_JOINTS post_R: the head is in post_R, which goes on before corner_R",
+         osp.segment_checks(dict(f, joint_head=np.array(heads)))[1], "ORGANIC_JOINTS post_R: the head is in post_R, which goes on before corner_R")
+    j = js["card_R"]
+    at = j["P"] - j["t"] * (of.KNOT_R - 2.0)
+
+    def notch(d):                                        # a ball of 3 mm 2 mm under the knot's surface, in the middle of the lap
+        sl, m = ball_mask(f, at, 3.0)
+        d[sl] = np.where(m, np.maximum(d[sl], 1.0), d[sl])
+    case("a notch in the lap of card_R's knot (a 3 mm ball 2 mm under its surface)", "ORGANIC_JOINTS card_R: the knot is not whole", osp.joint_checks(damaged_piece(f, "main", notch))[1],
+         "ORGANIC_JOINTS card_R: the knot is not whole")
+    j = js["low_L"]
+    sl, _knot, _rec, head_col, _ins, a_, _c = osp.joint_masks(f, j)
+    w = np.argwhere(head_col)[int(np.argmax(np.abs(a_[head_col])))]
+    gi = tuple(s_.start + int(v) for s_, v in zip(sl, w))
+
+    def hole(d):                                         # the column's grid point farthest from the screw's axis along the bone, emptied
+        d[gi] = 1.0
+    case(f"a hole beside low_L's screw: the grid point of its column {float(np.abs(a_[head_col]).max()):.1f} mm from the axis emptied",
+         "ORGANIC_JOINTS low_L: the screw's column is not whole on the head's side", osp.joint_checks(damaged_piece(f, "main", hole))[1],
+         "ORGANIC_JOINTS low_L: the screw's column is not whole on the head's side")
+    j = js["rail_R"]
+    q = j["P"] + j["s"] * (of.KNOT_R + 20.0)
+    case("a block of the layer in rail_R's driver's way (a 2 mm ball on the screw's axis, 20 mm out from the knot)", "ORGANIC_JOINTS rail_R: main has ... voxels in the driver's way",
+         osp.joint_checks(solid_at(dict(f), q, 2.0))[1], "ORGANIC_JOINTS rail_R: main has", "in the driver's way")
+    j = js["sweep_L"]
+    q = j["P"] + j["s"] * (of.KNOT_R + 25.0)
+    g = dict(f)
+    g.update(of.strand_arrays(of.strands_of(f) + [("hose test", np.array([q - j["e"] * 30.0, q + j["e"] * 30.0]), 5.0, of.GAP_HW)]))
+    case("a hose's line laid across sweep_L's driver's way, 25 mm out from the knot", "ORGANIC_JOINTS sweep_L: the hose test passes through the driver's way", osp.joint_checks(g)[1],
+         "ORGANIC_JOINTS sweep_L: the hose test passes through the driver's way")
+
+    def merged(arr):
+        return np.array(["front" if str(x) == "corner_R" else str(x) for x in arr])
+    g = dict(f, joint_a=merged(f["joint_a"]), joint_b=merged(f["joint_b"]), joint_head=merged(f["joint_head"]), pad_segment=merged(f["pad_segment"]),
+             segments=np.array([s_ for s_ in names if s_ != "corner_R"]))
+    case("corner_R merged into front (every row that names corner_R names front)", f"ORGANIC_SEGMENTS front fits the bed ({lim:g} mm) in none of the four positions",
+         osp.bed_checks(g)[1], "ORGANIC_SEGMENTS front fits the bed", "in none of the four positions")
+    j = js["tie3_L"]
+    c0 = np.array(grid_index(f, j["P"] - j["s"] * 5.0 + j["t"] * 5.0))      # in the lap on the insert's side: the bit falls to foot_L
+
+    def island(cells):                                   # a 7-voxel cube emptied in the knot and the given voxels of its middle left solid: a bit loose from its segment, in the zone
+        def how(d):
+            d[c0[0] - 3:c0[0] + 4, c0[1] - 3:c0[1] + 4, c0[2] - 3:c0[2] + 4] = 1.0
+            for c in cells:
+                d[tuple(c0 + np.array(c))] = -1.0
+        return damaged_piece(f, "main", how)
+    six = [(i_, j_, 0) for i_ in (-1, 0) for j_ in (-1, 0, 1)]
+    five = [(-1, 0, 0), (0, 0, 0), (1, 0, 0), (0, -1, 0), (0, 1, 0)]
+    vox3 = float(xs[1] - xs[0]) ** 3
+    case(f"a loose bit of {len(six)} voxels ({len(six) * vox3:.2f} mm3, over {osp.LOOSE_MAX_MM3:g}) in tie3_L's zone", "ORGANIC_SEGMENTS foot_L is not one body: 1 loose bits ...",
+         osp.segment_checks(island(six))[1], "ORGANIC_SEGMENTS foot_L is not one body", f"{len(six) * vox3:.1f} mm3 together")
+    g5 = island(five)
+    r5 = osp.cut(g5)
+    got5 = [x for x in osp.segment_checks(g5)[1] if "not one body" in x]
+    check(f"  the same with {len(five)} voxels ({len(five) * vox3:.2f} mm3, under {osp.LOOSE_MAX_MM3:g}): reported loose, it belongs to no segment, no failure",
+          not got5 and any(n_ == "foot_L" and abs(v - len(five) * vox3) < 1e-6 for n_, v, _p in r5["loose"]), f"no 'not one body'; a loose bit of foot_L of {len(five) * vox3:.2f} mm3",
+          f"{got5 or 'none'}; loose {[(n_, round(v, 2)) for n_, v, _p in r5['loose']]}")
+    ja = [str(x) for x in f["joint_a"]]
+    ja[jnames.index("lip_L")] = "nowhere"
+    case("the joint lip_L names a segment SEGMENTS does not have", "ORGANIC_JOINTS lip_L names the segment 'nowhere', which the field's segments do not include",
+         osp.segment_checks(dict(f, joint_a=np.array(ja)))[1], "ORGANIC_JOINTS lip_L names the segment 'nowhere'")
+    none = dict(f, joints=np.zeros((0, 9)), joint_names=np.array([], dtype=str), joint_a=np.array([], dtype=str), joint_b=np.array([], dtype=str), joint_head=np.array([], dtype=str))
+    case("a field saved with no joint is a failure, not a pass", "ORGANIC_JOINTS no joint saved with the field", osp.split_checks(none)[1], "ORGANIC_JOINTS no joint saved with the field")
+    # the bed's limit (successor of the case that reported `main` against the bed without judging it): the segment whose best position is the largest fails just under that figure, alone
+    best = {n_: min(max(max(v[0]), v[1]) for v in ps_.values()) for n_, ps_ in fits.items()}
+    tight = max(best, key=best.get)
+    under = osp.bed_checks(f, limit=best[tight] - 0.01)[1]
+    at_lim = osp.bed_checks(f, limit=best[tight])[1]
+    check(f"the bed's limit bites: at {best[tight] - 0.01:.2f} mm {tight} (its best position {best[tight]:.2f} mm, the largest of the segments') fails, alone; at {best[tight]:.2f} every segment fits",
+          len(under) == 1 and first_match(under, f"ORGANIC_SEGMENTS {tight} fits the bed") is not None and not at_lim,
+          f"one failure, {tight}'s; none at the limit", f"under: {under or 'none'}; at: {at_lim or 'none'}")
+    # after the review (22 Nov 2026): the paths of the checks that had no case
+    rows = np.asarray(f["joints"], dtype=float).copy()
+    rows[jnames.index("card_L")][:3] = rows[jnames.index("lip_L")][:3]
+    case("card_L's knot moved on to lip_L's: two zones share voxels", "ORGANIC_JOINTS card_L: its zone shares ... voxels with the zone of lip_L",
+         osp.segment_checks(dict(f, joints=rows))[1], "ORGANIC_JOINTS card_L: its zone shares", "with the zone of lip_L")
+    far = np.array([xs[6], ys[6], zs[-7]])
+    case(f"a ball of the layer by itself in a corner of the grid (X {far[0]:.0f}, Y {far[1]:.0f}, Z {far[2]:.0f})", "ORGANIC_SEGMENTS a body of ... touches no joint's zone",
+         osp.segment_checks(solid_at(dict(f), far, 4.0))[1], "ORGANIC_SEGMENTS a body of", "touches no joint's zone: it belongs to no segment")
+    case("the field's segments saved in another order than organic_frame.SEGMENTS", "ORGANIC_SEGMENTS the field's segments ... are not organic_frame.SEGMENTS",
+         osp.segment_checks(dict(f, segments=np.array(names[::-1])))[1], "ORGANIC_SEGMENTS the field's segments", "are not organic_frame.SEGMENTS")
+    with patched(osp, "MIN_JOINTS_NO_PAD", 7):
+        few = osp.segment_checks(f)[1]
+    case("a segment with no pad needs joints enough: with 7 asked, front (no pad, 6 joints) fails", "ORGANIC_SEGMENTS front holds no pad and has 6 joints", few,
+         "ORGANIC_SEGMENTS front holds no pad and has 6 joints")
+    ps = [str(x) for x in f["pad_segment"]]
+    ps[pnames.index("panel_hip_R")] = "front"
+    case("a pad of the rear panel given a segment of main", "ORGANIC_SEGMENTS the pad panel_hip_R of the piece rear_panel names the segment front of main",
+         osp.segment_checks(dict(f, pad_segment=np.array(ps)))[1], "ORGANIC_SEGMENTS the pad panel_hip_R of the piece rear_panel names the segment front of main")
+    heads = [str(x) for x in f["joint_head"]]
+    heads[jnames.index("lip_L")] = "rear_R"
+    case("the joint lip_L with its head in rear_R, which it does not join", "ORGANIC_JOINTS lip_L: it joins corner_L and front with the head in rear_R",
+         osp.segment_checks(dict(f, joint_head=np.array(heads)))[1], "ORGANIC_JOINTS lip_L: it joins corner_L and front with the head in rear_R")
+    j = js["post_L"]
+    sl, _knot, _rec, _head, ins_col, _a, c_ = osp.joint_masks(f, j)
+    w = np.argwhere(ins_col)[int(np.argmin(c_[ins_col]))]
+    gi = tuple(s_.start + int(v) for s_, v in zip(sl, w))
+
+    def pit(d):                                          # the deepest grid point of the insert's column, emptied
+        d[gi] = 1.0
+    case(f"a pit under post_L's insert: the grid point of its column {-float(c_[ins_col].min()):.1f} mm below the parting plane emptied",
+         "ORGANIC_JOINTS post_L: the screw's column is not whole on the insert's side", osp.joint_checks(damaged_piece(f, "main", pit))[1],
+         "ORGANIC_JOINTS post_L: the screw's column is not whole on the insert's side")
+    rows = np.asarray(f["joints"], dtype=float).copy()
+    rows[jnames.index("tie3_L")][:3] += 5000.0
+    case("the joint tie3_L saved 5 m off the grid: its driver's way has no grid point, which is a failure, not a pass", "ORGANIC_JOINTS tie3_L: the driver's way has no grid point",
+         osp.joint_checks(dict(f, joints=rows))[1], "ORGANIC_JOINTS tie3_L: the driver's way has no grid point")
+    case("a field saved with no hose and no cable", "ORGANIC_JOINTS no hose or cable saved with the field",
+         osp.joint_checks({k_: v_ for k_, v_ in f.items() if not k_.startswith("strand_")})[1], "ORGANIC_JOINTS no hose or cable saved with the field")
+    j = js["sweep_L"]
+
+    def hose_beyond(mm):                                 # a hose of radius 5 laid across the screw's axis `mm` out from the knot's centre
+        q_ = j["P"] + j["s"] * mm
+        g_ = dict(f)
+        g_.update(of.strand_arrays(of.strands_of(f) + [("hose test", np.array([q_ - j["e"] * 30.0, q_ + j["e"] * 30.0]), 5.0, of.GAP_HW)]))
+        return [x for x in osp.joint_checks(g_)[1] if "hose test" in x]
+    case(f"a hose of radius 5 across sweep_L's axis {osp.WAY_TO + 3:g} mm out: its centre line is beyond the way's end ({osp.WAY_TO:g}) and its surface reaches 2 mm into it",
+         "ORGANIC_JOINTS sweep_L: the hose test passes through the driver's way (its surface reaches 2.0 mm into the cylinder", hose_beyond(osp.WAY_TO + 3.0),
+         "ORGANIC_JOINTS sweep_L: the hose test passes through the driver's way", "reaches 2.0 mm into the cylinder")
+    clear = hose_beyond(osp.WAY_TO + 6.0)
+    check(f"  the same hose {osp.WAY_TO + 6:g} mm out stands 1 mm clear of the way's end: no failure", not clear, "no failure", f"{clear or 'none'}")
+    # the skeleton and the hardware in a driver's way, on the exact solids (organic_frame.joint_driver_checks): a box on a screw's axis, the same box beside it, a keep-out zone, no joint
+    import cadquery as cq
+    frames = of.joint_frames(of.bone_members()[1])
+    jr = frames["rail_R"]
+    on_axis = np.asarray(jr["P"], dtype=float) + np.asarray(jr["s"], dtype=float) * (of.KNOT_R + 20.0)
+
+    def box_at(p):
+        return cq.Workplane("XY").box(4.0, 4.0, 4.0).translate(tuple(float(c) for c in p)).val()
+    case("a 4 mm box of hardware on rail_R's screw axis, 20 mm out from the knot", "ORGANIC_JOINTS rail_R: the hardware probe_box stands in the driver's way",
+         of.joint_driver_checks([], {"probe_box": box_at(on_axis)}, frames)[1], "ORGANIC_JOINTS rail_R: the hardware probe_box stands in the driver's way")
+    keep = hw.KEEP_OUT[0]
+    case(f"the same box under a keep-out zone's name ({keep}): the zones are judged too", f"ORGANIC_JOINTS rail_R: the hardware {keep} stands in the driver's way",
+         of.joint_driver_checks([], {keep: box_at(on_axis)}, frames)[1], f"ORGANIC_JOINTS rail_R: the hardware {keep} stands in the driver's way")
+    beside = of.joint_driver_checks([], {"probe_box": box_at(on_axis + np.asarray(jr["e"], dtype=float) * 12.0)}, frames)[1]
+    check("  the box 12 mm beside the axis is in no driver's way", not beside, "no failure", f"{beside or 'none'}")
+    case("no joint given to the exact check is a failure, not a pass", "ORGANIC_JOINTS no joint: no driver's way is checked", of.joint_driver_checks([], {}, {})[1],
+         "ORGANIC_JOINTS no joint: no driver's way is checked")
+    # the script's exit status (REVIEW row 18: a limit a script prints must stop it): organic_split.run gives main() the status it exits with, and writes the report
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        rep = os.path.join(tmp, "report.txt")
+        early = [str(x) for x in f["joint_head"]]
+        early[jnames.index("post_R")] = "post_R"
+        text_bad, st_bad = osp.run(dict(f, joint_head=np.array(early)), "damaged", rep)
+        saved = open(rep, encoding="utf-8").read()
+        _text_ok, st_ok = osp.run(f, "undamaged", rep)
+    check("organic_split's exit status: 1 and 'ПРОВЕРКИ НЕ ПРОЙДЕНЫ' in the report written for a damaged field (post_R's head in post_R), 0 for the undamaged one",
+          st_bad == 1 and st_ok == 0 and "ПРОВЕРКИ НЕ ПРОЙДЕНЫ" in saved and "ORGANIC_JOINTS post_R: the head is in post_R" in saved and saved.strip() == text_bad.strip(),
+          "status 1 with the failure in the report; status 0", f"damaged {st_bad}, undamaged {st_ok}; the failure in the report: {'ORGANIC_JOINTS post_R' in saved}")
 
 
 def solid_at(g, centre, r, piece="main"):
@@ -694,6 +895,7 @@ def main():
     piece_cases(f)
     revision18_cases(f)
     revision19_cases(f)
+    split_cases(f)
     manifest_cases(f)
     mode = "quick" if "--quick" in sys.argv else "full"
     if mode == "full":

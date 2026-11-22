@@ -9,7 +9,8 @@ moment its joint is complete. That order is the assembly instruction; if there i
             are check 15's (frame_v0.check_screws), the joint is the pilot's part and the names check 15 measured on the axis inside the stack.
             class B: the clearance holes of kind M3c or 6-32c on no pilot's axis, the screws into the hardware's own threads, described by CLASS_B. Their seat is measured on
             the solids: from the face of the hardware that holds the thread outward, on a line beside the bore, to the end of the material the screw clamps.
-            Not judged here, but counted: the front I/O module's pilots (placeholder) and the organic layer's pads (organic_frame.driver_blocked judges them).
+            Not judged here, but counted: the front I/O module's pilots (placeholder), the organic layer's pads (organic_frame.driver_blocked judges them) and, since revision 20,
+            the joints between the layer's segments (hw.ORGANIC_JOINTS: no hole in a skeleton part; organic_frame.check and organic_split.py judge their drivers' ways).
   Bill      every row of frame_v0.FASTENERS has an entry in BILL that says how it is judged, and its count must be the number of screws its rule picks; every class A
             and class B screw is picked by exactly one row.
   Tools     hardware.py's tool constants, all ASSUMPTIONS. An M3 socket head takes the straight driver or the L-key, a pan head the straight driver or the stubby one.
@@ -107,6 +108,7 @@ BILL = {
     "drive_left": dict(how="B", groups=("drive_left_35", "drive_left_25")),
     "drive sled flanges": dict(how="A", items=("drive sled flange",)),
     "organic": dict(how="organic"),
+    "organic joints": dict(how="joints"),        # revision 20: counted by hw.ORGANIC_JOINTS (no hole of a joint is in a skeleton part, so there is nothing here to count them from)
 }
 
 
@@ -453,6 +455,8 @@ def bill_check(screws, organic, placeholder, fasteners, bill=BILL):
             return len(organic)
         if rule["how"] == "placeholder":
             return len(placeholder)
+        if rule["how"] == "joints":
+            return len(hw.ORGANIC_JOINTS)
         return sum(1 for s in screws if picks(rule, s))
 
     for item, r in rows.items():
@@ -645,7 +649,7 @@ def run(parts=None, hardware=None, fasteners=None):
     fails += f_judge
     n_a = sum(1 for s in model["screws"] if s["cls"] == "A")
     n_b = sum(1 for s in model["screws"] if s["cls"] == "B")
-    lines += ["", f"Screws: class A {n_a}, class B {n_b}; not judged here: {len(model['placeholder'])} placeholder (front I/O module), {len(model['organic'])} organic pads (organic_frame.driver_blocked)."]
+    lines += ["", f"Screws: class A {n_a}, class B {n_b}; not judged here: {len(model['placeholder'])} placeholder (front I/O module), {len(model['organic'])} organic pads (organic_frame.driver_blocked), {len(hw.ORGANIC_JOINTS)} joints of the organic layer (organic_split.py)."]
     for t in ("straight", "lkey", "stubby"):
         have = [s for s in table if t in s["tools"]]
         ok = sum(1 for s in have if tool_status(s["tools"][t], every, hard) != "blocked")

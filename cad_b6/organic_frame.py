@@ -34,7 +34,10 @@ Revision 19 (docs/plans/front-and-outline.md, parts B to F): the bone `card` who
 plane as far as hw.LAYER_FRONT_Y (field_checks fails on anything in front of it); the brow gone and the front film hung on the bone `card`; every piece built by build_whole until no
 strand or cross-thread of its films is torn (member_checks reads the saved members); a bone other than a ring fails when it is bitten for more than BONE_BITTEN_MAX in one run or
 for more than half its length (bone_cut_failures).
-Not done here: the split of `main` into printable pieces, and the strength run (organic_strength.py).
+Revision 20, stage A (docs/plans/layer-split.md): `main` is built with a knot on every bone at each of the thirteen joints (JOINTS, hw.ORGANIC_JOINTS), the films laid so that none
+crosses a seam, and each joint's head recess cut; field.npz keeps the joints and the segments (joint_arrays, pad_segment), and check() finds no skeleton part and no hardware in a
+driver's way to a joint's screw. `main` stays one piece on its twelve pads; organic_split.py cuts it into the eight segments (SEGMENTS) that are printed, and judges them.
+Not done here: the strength run (organic_strength.py).
 """
 from __future__ import annotations
 
@@ -155,8 +158,8 @@ REAR_FOOT = (166, 368, -6)
 # for strands of about 140 mm, 92 before).
 FRONT_LOW_Y, FRONT_LOW_Z = 22.0, 60.0      # the bone front_low, straight from post to post over the carrier (its top Z 48.9), and the hood's roof
 FRONT_LOW_X = 160.0
-FRONT_FILM_X = 150.0                       # the film is hung between X -150 and 150
-FRONT_FILM = dict(n=13, seed=23, sag=(0.0, 1.0, 0.0), sag_mm=2.0, links=12, r_a=6.0, r_b=6.0)
+# Revision 20 (docs/plans/layer-split.md): the film hangs between the front seams only, X -FILM_IN_X..FILM_IN_X (it was -150..150), with 9 strands and 8 cross-threads (13 and 12)
+FRONT_FILM = dict(n=9, seed=23, sag=(0.0, 1.0, 0.0), sag_mm=2.0, links=8, r_a=6.0, r_b=6.0)
 HOOD_OUT = 10.0                            # the hood's cheeks stand this far outside the carrier's ends (frame_v0.CARRIER_X): X -92 and 117
 HOOD_X = (frame_v0.CARRIER_X[0] - HOOD_OUT, frame_v0.CARRIER_X[1] + HOOD_OUT)
 ROOF_Z = FRONT_LOW_Z - 1.0                 # the roof: a slab along X between the cheeks, radius ROOF_R flattened ROOF_SQUASH times along Z (15 mm thick, 52 mm deep)
@@ -184,6 +187,24 @@ PLUG_ZONE = (hw.GPU_PWR_SOCKET["v"] - PLUG_ZONE_HALF[0], hw.GPU_PWR_SOCKET["v"] 
              _MOUTH_N, _MOUTH_N + hw.GPU12V_PLUG + hw.GPU12V_STRAIGHT + PLUG_ZONE_ABOVE)          # v 100..160, u 105..133, n 137..162 (revision 19: the straight 2, it was 35)
 CARD = [bp(CARD_BONE_U, CARD_BONE_N, -SWEEP_X), bp(CARD_BONE_U + 1, CARD_BONE_N + 1, -60), bp(CARD_BONE_U + 1, CARD_BONE_N + 1, 60), bp(CARD_BONE_U, CARD_BONE_N, SWEEP_X)]   # as the lip
 RING_TIE_L3_BASE_Y = 100.0                 # revision 14b, second pass: the left ring's lower front corner is strutted to the base bone here, just behind the front foot's pad (Y 60)
+
+# Revision 20, stage A (docs/plans/layer-split.md, ported from docs/plans/sketches/split_layer_sketch.py run with SK_LIP_OFF=0,7): `main` is printed as segments, the parts of it
+# between the joints. A joint is a half-lap on a bone closed by one M3 with a washer into an insert: a knot of radius KNOT_R round the bone over JOINT_LAP, tapering to JOINT_BONE_R
+# over JOINT_TAPER each side, parted by the plane through the knot's axis across the screw. The cut into segments and its checks are organic_split.py.
+JOINT_LAP, JOINT_TAPER, JOINT_BLEND, JOINT_BONE_R = 20.0, 8.0, 6.0, 6.0
+FRONT_SEAM_X = 127.0                       # the front's seams on the lip and on the bone over the card, |X|
+LOW_SEAM_X = (-127.0, 140.0)               # and on front_low: on the right the post stands at X 155, so the seam is nearer the middle
+POST_SEAM_Z = 150.0                        # a front post's seam, height
+RAIL_SEAM_Y = 165.0                        # a base rail's seam
+REAR_SEAM_ARC = 24.0                       # a rear sweep's seam, along it from the ring's centre line (mm along the bone from its start)
+TIE3_SEAM_ARC = 24.0                       # the left ring's tie to the rail: its seam, the same way
+LIP_KNOT_OFF = 7.0                         # the lip lies 3 mm under the radiator's edge: its knots stand this far from its axis along the joint's third direction (there minus the board's u)
+ROOF_X1 = 104.0                            # the hood's roof: its centre line ends here on the right (it was HOOD_X[1], 117; its cap reaches 26 beyond, the cheek at 117 stays under it)
+FILM_IN_X = FRONT_SEAM_X - JOINT_LAP / 2 - JOINT_TAPER - 6.0      # 103: the front panel's films end here, |X|
+FILM_OUT_X = FRONT_SEAM_X + JOINT_LAP / 2 + JOINT_TAPER + 4.0     # 149: the corner pieces' films start here
+JOINT_LINE_STEP = 0.5                      # a bone's centre line is resampled at this to find a joint's point on it
+JOINT_RECESS_R = frame_v0.M3_CB_D / 2      # 3.9: the head's recess in the layer, the skeleton's counterbore for a head on its washer
+JOINT_RECESS_END = KNOT_R + 3.0            # it runs from ORGANIC_PAD_H above the parting plane (what the screw clamps) out to this
 
 
 RING_R = BONE_R["ring"]
@@ -268,6 +289,84 @@ def bone(r_a, r_mid, r_b):
 
 
 # ---------------------------------------------------------------------------
+# Revision 20, stage A: the segments of `main` and the joints between them (docs/plans/layer-split.md; the sketch's joint_table, joints and knot_member)
+# ---------------------------------------------------------------------------
+# The segments in the order they go on the skeleton, each with the pads (hw.ORGANIC_PADS of the piece `main`) it is meant to hold
+SEGMENTS = {
+    "rear_R": ("base_mid_R", "rear_foot_R", "rear_post_R"),
+    "rear_L": ("base_mid_L", "rear_foot_L", "rear_post_L"),
+    "rail_R": ("front_foot_R",),
+    "post_R": ("front_post_R",),
+    "foot_L": ("front_foot_L", "front_post_L"),
+    "corner_R": ("neck_top_R",),
+    "corner_L": ("neck_top_L",),
+    "front": (),
+}
+# name: (the bone, where on it: (world axis, coordinate) or ("arc", mm along the bone from its start), the screw's direction towards the driver (made square to the bone), the knot's
+# centre off the bone's axis (mm along the screw's direction, mm along the third direction), the segment on the bone's start side, the segment on its end side, the segment with the head)
+JOINTS = {
+    "lip_L": ("lip", ("x", -FRONT_SEAM_X), hw.N_DIR, (0.0, LIP_KNOT_OFF), "corner_L", "front", "front"),
+    "card_L": ("card", ("x", -FRONT_SEAM_X), hw.N_DIR, (0.0, 0.0), "corner_L", "front", "front"),
+    "low_L": ("front_low", ("x", LOW_SEAM_X[0]), hw.N_DIR, (0.0, 0.0), "foot_L", "front", "front"),
+    "post_L": ("front_L", ("z", POST_SEAM_Z), (0.0, -1.0, 0.0), (0.0, 0.0), "foot_L", "corner_L", "corner_L"),
+    "rail_L": ("base_L", ("y", RAIL_SEAM_Y), (-1.0, 0.0, 0.0), (0.0, 0.0), "foot_L", "rear_L", "foot_L"),
+    "sweep_L": ("rear_L", ("arc", REAR_SEAM_ARC), (-1.0, 0.0, 0.0), (0.0, 0.0), "corner_L", "rear_L", "corner_L"),
+    "lip_R": ("lip", ("x", FRONT_SEAM_X), hw.N_DIR, (0.0, LIP_KNOT_OFF), "front", "corner_R", "front"),
+    "card_R": ("card", ("x", FRONT_SEAM_X), hw.N_DIR, (0.0, 0.0), "front", "corner_R", "front"),
+    "low_R": ("front_low", ("x", LOW_SEAM_X[1]), hw.N_DIR, (0.0, 0.0), "front", "post_R", "front"),
+    "post_R": ("front_R", ("z", POST_SEAM_Z), (0.0, -1.0, 0.0), (0.0, 0.0), "post_R", "corner_R", "corner_R"),
+    "rail_R": ("base_R", ("y", RAIL_SEAM_Y), (1.0, 0.0, 0.0), (0.0, 0.0), "rail_R", "rear_R", "rail_R"),
+    "sweep_R": ("rear_R", ("arc", REAR_SEAM_ARC), (1.0, 0.0, 0.0), (0.0, 0.0), "corner_R", "rear_R", "corner_R"),
+    "tie3_L": ("ring_tie_L3", ("arc", TIE3_SEAM_ARC), (-1.0, 0.0, 0.0), (0.0, 0.0), "corner_L", "foot_L", "corner_L"),
+}
+assert set(JOINTS) == set(hw.ORGANIC_JOINTS), f"organic_frame.JOINTS and hw.ORGANIC_JOINTS name different joints: {sorted(set(JOINTS) ^ set(hw.ORGANIC_JOINTS))}"
+assert all({a, b, head} <= set(SEGMENTS) and head in (a, b) and a != b for _bn, _w, _s, _o, a, b, head in JOINTS.values()), "a joint names a segment SEGMENTS does not have"
+assert sorted(p for pads in SEGMENTS.values() for p in pads) == sorted(k for k, v in hw.ORGANIC_PADS.items() if v[3] == "main"), "SEGMENTS do not hold each pad of `main` once"
+
+
+def resample(line, step=JOINT_LINE_STEP):
+    """A centre line resampled at `step` by length (the layer keeps its bones' lines at 6 mm)."""
+    line = np.asarray(line, dtype=float)
+    cum = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    s = np.arange(0.0, cum[-1] + 1e-9, step)
+    return np.stack([np.interp(s, cum, line[:, k]) for k in range(3)], axis=1)
+
+
+def _unit(v):
+    v = np.asarray(v, dtype=float)
+    return v / np.linalg.norm(v)
+
+
+def joint_frames(lines):
+    """{name: dict(bone, P: the knot's centre, axis: the bone's point, e: the bone's direction there, s: the screw's direction towards the driver, square to e, t = e x s,
+    a, b: the segments on the bone's start and end sides, head: the segment with the head)} of every row of JOINTS, from the bones' centre lines `lines`."""
+    out = {}
+    for name, (bone_name, where, screw, off, a, b, head) in JOINTS.items():
+        line = resample(lines[bone_name])
+        if where[0] == "arc":
+            k = int(round(where[1] / JOINT_LINE_STEP))
+        else:
+            k = int(np.argmin(np.abs(line[:, "xyz".index(where[0])] - where[1])))
+        e = _unit(line[min(k + 4, len(line) - 1)] - line[max(k - 4, 0)])          # the bone's direction over 2 mm each side
+        screw = np.asarray(screw, dtype=float)
+        s = _unit(screw - e * (screw @ e))
+        t = np.cross(e, s)
+        out[name] = dict(bone=bone_name, P=line[k] + s * off[0] + t * off[1], axis=line[k], e=e, s=s, t=t, a=a, b=b, head=head)
+    return out
+
+
+def knot_member(j):
+    """A joint's knot: a tube along the bone through the knot's centre, KNOT_R over the lap and down to JOINT_BONE_R over JOINT_TAPER each side."""
+    h = JOINT_LAP / 2 + JOINT_TAPER
+
+    def prof(tt):
+        a = abs(2 * tt - 1) * h
+        return KNOT_R if a <= JOINT_LAP / 2 else KNOT_R - (KNOT_R - JOINT_BONE_R) * (a - JOINT_LAP / 2) / JOINT_TAPER
+
+    return ("tube", [tuple(j["P"] - j["e"] * h), tuple(j["P"]), tuple(j["P"] + j["e"] * h)], prof, JOINT_BLEND)
+
+
+# ---------------------------------------------------------------------------
 # Members: every tube of the layer as data (control points, radius profile, blend)
 # ---------------------------------------------------------------------------
 def bone_members():
@@ -311,11 +410,15 @@ def bone_members():
     # Revision 18 (part C.3): the front. The bone front_low over the carrier, and the hood: a roof along X and two cheeks down to the beam's top, slabs (flattened tubes) blended at
     # HOOD_BLEND. The carve keeps it GAP_SKEL off the carrier and the way it slides out to the front, GAP_HW off the module (carve_layer).
     add("front_low", [(-FRONT_LOW_X, FRONT_LOW_Y, FRONT_LOW_Z), (0.0, FRONT_LOW_Y, FRONT_LOW_Z), (FRONT_LOW_X, FRONT_LOW_Y, FRONT_LOW_Z)], bone(*BONE_R["front_low"]))
-    out.append(("slab", [(HOOD_X[0], FRONT_LOW_Y, ROOF_Z), (0.0, FRONT_LOW_Y, ROOF_Z), (HOOD_X[1], FRONT_LOW_Y, ROOF_Z)], ROOF_R, HOOD_BLEND, ("z", ROOF_SQUASH)))
+    # revision 20: the roof's centre line ends at ROOF_X1 on the right, so that the lap of the seam on front_low (X 130..150) has room before the post (X 155)
+    out.append(("slab", [(HOOD_X[0], FRONT_LOW_Y, ROOF_Z), (0.0, FRONT_LOW_Y, ROOF_Z), (ROOF_X1, FRONT_LOW_Y, ROOF_Z)], ROOF_R, HOOD_BLEND, ("z", ROOF_SQUASH)))
     for x in HOOD_X:
         out.append(("slab", [(x, FRONT_LOW_Y, z) for z in CHEEK_Z], CHEEK_R, HOOD_BLEND, ("x", CHEEK_SQUASH)))
     # Revision 19 (part C.1): the bone `card` is one bone again, in front of the card's fans (revision 18 cut it in two, a gate over the connector)
     add("card", CARD, bone(*BONE_R["card"]))
+    # revision 20: a knot on every bone at each joint, after the bones and in JOINTS' order (the smooth minimum is not associative: the order is the sketch's)
+    for j in joint_frames(lines).values():
+        out.append(knot_member(j))
     return out, lines
 
 
@@ -382,30 +485,37 @@ def film_members(a_ctrl, b_ctrl, n, seed, r_a=8.0, r_b=8.0, sag=(0.0, 0.0, -1.0)
     return out
 
 
+def span(ctrl, x0, x1):
+    """Three points of a bone's centre line (sc.spline of its control points at 0.5 mm): the ones nearest X x0, half way and X x1. A film's bar along that stretch of the bone."""
+    line = sc.spline(ctrl, step=0.5)
+    return [tuple(float(c) for c in line[int(np.argmin(np.abs(line[:, 0] - x)))]) for x in (x0, (x0 + x1) / 2, x1)]
+
+
+NEAR_FILM_Z0 = POST_SEAM_Z + JOINT_LAP / 2 + JOINT_TAPER + 4.0     # revision 20: the right ring's near film lands on the front post above this (172), clear of the post's joint
+NEAR_FILM_UP = 28.0                        # and round the post's knee on to its leg up to the lip, this far
+
+
 def film_list():
+    """The films. Revision 20 (docs/plans/layer-split.md): no film crosses a seam. The two films between the bone over the card and the lip are each an inner film (the front panel's,
+    out to FILM_IN_X) and an outer film of two strands (the corner piece's, from FILM_OUT_X); the front film hangs between X -FILM_IN_X and FILM_IN_X (between X 103 and the posts
+    the front is open: a strand there would run from front_low's end, a foot, to the bone over the card, a corner); the right ring's film lands on the post above NEAR_FILM_Z0."""
     out = []
     # The gap between the card's outer edge and the 360's lower edge, at the level the fans set.
     # On the left the CPU hoses (450 mm) run below that surface, at n 131 and 140: the threads pass over them, as on the right.
-    # (With the 500 mm hoses the run lay in the surface and the threads dipped 20 mm underneath it.)
-    # Revision 18 (part H.3): the left film ends at the window's left edge (8 strands); the right one starts at its right edge, past the card cable's far leg, and runs to the corner
-    # (6 strands). Between them the layer is open over the connector and the loop. Revision 19 (part D.3): the bone `card` stands in front of the card's fans, so the films lie over the
-    # whole of the card's top face (strands of about 108 mm, 58 before): 6 cross-threads each (3 before), and they sag away from the card (towards it, their centre lines entered the
-    # 10 mm the layer keeps from the card and were cut there: the sketch, runs/18_no_torn_layer.txt).
-    cu, cn = CARD_BONE_U, CARD_BONE_N
+    # Revision 18 (part H.3): the inner films stop either side of the window over the card's connector (PLUG_WINDOW_X). Revision 19 (part D.3): they sag away from the card (towards it,
+    # their centre lines entered the 10 mm the layer keeps from the card and were cut there: the sketch, runs/18_no_torn_layer.txt).
     x0, x1 = PLUG_WINDOW_X
     away = (0.0, -0.707, 0.707)
-    out.append(film_members([bp(cu, cn, -SWEEP_X), bp(cu + 1, cn + 1, -100), bp(cu + 1, cn + 1, x0)],
-                            [bp(LIP_U, FACE_N, -190), bp(LIP_U - 1, FACE_N + 1, -100), bp(LIP_U - 1, FACE_N + 1, x0)],
-                            8, seed=3, r_a=CARD_FILM_R, r_b=CARD_FILM_R, sag=away, sag_mm=4, links=6))
-    out.append(film_members([bp(cu + 1, cn + 1, x1), bp(cu + 1, cn + 1, (x1 + SWEEP_X) / 2), bp(cu, cn, SWEEP_X)],
-                            [bp(LIP_U - 1, FACE_N + 1, x1), bp(LIP_U - 1, FACE_N + 1, (x1 + 190.0) / 2), bp(LIP_U, FACE_N, 190)],
-                            6, seed=8, r_a=CARD_FILM_R, r_b=CARD_FILM_R, sag=away, sag_mm=4, links=6))
-    # Revision 18 (part C.3): in place of the veil that stood on the sill, a film of nearly straight strands from front_low up, over X -150..150. Revision 19 (part D.2): the brow is gone
-    # and the film hangs on the bone `card`.
+    r = CARD_FILM_R
+    out.append(film_members(span(CARD, -FILM_IN_X, x0), span(LIP_BONE, -FILM_IN_X, x0), 4, seed=3, r_a=r, r_b=r, sag=away, sag_mm=4, links=3))
+    out.append(film_members(span(CARD, x1, FILM_IN_X), span(LIP_BONE, x1, FILM_IN_X), 3, seed=8, r_a=r, r_b=r, sag=away, sag_mm=4, links=2))
+    # Revision 18 (part C.3): a film of nearly straight strands from front_low up; revision 19 (part D.2): it hangs on the bone `card`
     fl = FRONT_FILM
-    out.append(film_members([(-FRONT_FILM_X, FRONT_LOW_Y, FRONT_LOW_Z), (0.0, FRONT_LOW_Y, FRONT_LOW_Z), (FRONT_FILM_X, FRONT_LOW_Y, FRONT_LOW_Z)],
-                            [bp(cu + 1, cn + 1, -FRONT_FILM_X), bp(cu + 1, cn + 1, 0.0), bp(cu + 1, cn + 1, FRONT_FILM_X)],
-                            fl["n"], seed=fl["seed"], r_a=fl["r_a"], r_b=fl["r_b"], sag=fl["sag"], sag_mm=fl["sag_mm"], links=fl["links"]))
+    low = [(-FILM_IN_X, FRONT_LOW_Y, FRONT_LOW_Z), (0.0, FRONT_LOW_Y, FRONT_LOW_Z), (FILM_IN_X, FRONT_LOW_Y, FRONT_LOW_Z)]
+    out.append(film_members(low, span(CARD, -FILM_IN_X, FILM_IN_X), fl["n"], seed=fl["seed"], r_a=fl["r_a"], r_b=fl["r_b"], sag=fl["sag"], sag_mm=fl["sag_mm"], links=fl["links"]))
+    # the corner pieces' outer films, from FILM_OUT_X out to the flank sweep's X and the lip's end
+    out.append(film_members(span(CARD, -SWEEP_X, -FILM_OUT_X), span(LIP_BONE, -190.0, -FILM_OUT_X), 2, seed=4, r_a=r, r_b=r, sag=away, sag_mm=3, links=1))
+    out.append(film_members(span(CARD, FILM_OUT_X, SWEEP_X), span(LIP_BONE, FILM_OUT_X, 190.0), 2, seed=9, r_a=r, r_b=r, sag=away, sag_mm=3, links=1))
     for s in (-1, 1):
         (u0, u1), (n0, n1) = hw.FAN_SIDE_U, hw.FAN_SIDE_N
         x = RING_X[s]
@@ -413,9 +523,11 @@ def film_list():
         a, top = u0 - RING_OFF, n1 + RING_OFF
         if s > 0:
             # from the ring's near side to the front sweep, above the card's hoses (they run along the fan's near side at n 25 and below). Not on the left: there the
-            # card's outputs face this side and the film would hang in front of them; ring_tie_L holds that corner instead.
+            # card's outputs face this side and the film would hang in front of them; ring_tie_L holds that corner instead. Revision 20: it lands on the post above its joint
             near = [bp(a, NEAR_FILM_N0, x), bp(a, (NEAR_FILM_N0 + n1) / 2, x), bp(a, n1 - 4, x)]
-            out.append(film_members(near, front_sweep(s)[1:4], 6, seed=50 + s, r_a=5.0, r_b=7.0, sag=(0.4 * s, 0.0, 0.0), sag_mm=8, links=2))
+            post = front_sweep(s)
+            land = [at_z(post[0], post[3], NEAR_FILM_Z0), post[3], toward(post[3], post[4], NEAR_FILM_UP)]
+            out.append(film_members(near, land, 6, seed=50 + s, r_a=5.0, r_b=7.0, sag=(0.4 * s, 0.0, 0.0), sag_mm=8, links=2))
         if UNDER_FILM[s]:
             c = n0 - RING_OFF
             out.append(film_members([bp(u0 + 12, c, x), bp(190, c - 1, x), bp(u1 - 12, c, x)], BASE[s][:4],
@@ -910,8 +1022,9 @@ def carve_panel(F, hware):
     np.maximum(F.d, (F.ys - PANEL_Y_FLAT)[None, :, None], out=F.d)
 
 
-def finish_piece(F, anchors):
-    """After the carving: thin slivers out, the pads, the screw and its driver channel, the crumbs out. Returns (thin cm3, crumbs, crumb cm3)."""
+def finish_piece(F, anchors, joints=()):
+    """After the carving: thin slivers out, the pads, the screw and its driver channel, the head's recess of each joint of `joints` (joint_frames' rows), the crumbs out.
+    Returns (thin cm3, crumbs, crumb cm3)."""
     # carving leaves thin slivers where a strand grazes a keep-out: remove what is thinner than MIN_THICK (a morphological opening)
     solid = F.d < 0
     core = ndimage.distance_transform_edt(solid, sampling=F.vox) > MIN_THICK / 2
@@ -930,6 +1043,11 @@ def finish_piece(F, anchors):
         sl, cyl = F.cylinder(a["q"], a["n"], PILOT_CUT_R, -hw.M3_PILOT_DEPTH, 0.0)
         F.d[sl] = np.maximum(F.d[sl], -cyl)
         sl, cyl = F.cylinder(a["q"], a["n"], HEAD_R, PAD_H, PAD_H + HEAD_REACH)
+        F.d[sl] = np.maximum(F.d[sl], -cyl)
+    # revision 20 (docs/plans/layer-split.md, stage A): the head's recess of each joint, about the screw's axis from PAD_H above the parting plane (what the screw clamps) out to
+    # JOINT_RECESS_END. The clearance bore and the insert's pilot are two or three voxels across on this grid: they are cut in a segment's export (stage B)
+    for j in joints:
+        sl, cyl = F.cylinder(j["P"], j["s"], JOINT_RECESS_R, PAD_H, JOINT_RECESS_END)
         F.d[sl] = np.maximum(F.d[sl], -cyl)
     lab, n = ndimage.label(F.d < 0)
     sizes = ndimage.sum(F.d < 0, lab, index=np.arange(1, n + 1)) * F.vox ** 3 / 1000.0
@@ -1036,6 +1154,7 @@ def build(parts, hware, vox=VOX):
     frames = {"main": bone_members() + (film_list(),)}
     if "rear_panel" in PIECES:
         frames["rear_panel"] = panel_frame()
+    piece_joints = {"main": joint_frames(frames["main"][1])}      # revision 20: the joints of `main`, whose heads' recesses finish_piece cuts
     all_lines = {k: v for _m, lines, _f in frames.values() for k, v in lines.items()}
     t0 = time.time()
     solids, sfails = skeleton_screws.thread_solids(parts, hware)
@@ -1047,7 +1166,7 @@ def build(parts, hware, vox=VOX):
     t2 = time.time()
     fields, anchors = {}, []
     info = dict(members=0, crumbs=0, crumb_cm3=0.0, thin_cm3=0.0, lines=all_lines, per_piece={}, heads=heads, strand_lines=skel["lines"], probes=[], links={},
-                film_rows={}, film_record={}, seconds=dict(screws=t1 - t0, routes=t2 - t1))
+                film_rows={}, film_record={}, joints=piece_joints["main"], seconds=dict(screws=t1 - t0, routes=t2 - t1))
     for piece in PIECES:
         bones_m, lines, films = frames[piece]
         pads = {k: v for k, v in hw.ORGANIC_PADS.items() if v[3] == piece}
@@ -1060,7 +1179,7 @@ def build(parts, hware, vox=VOX):
             else:
                 pad_members += panel_legs(a)
 
-        def make(kept, piece=piece, bones_m=bones_m, pad_members=pad_members, own=own):
+        def make(kept, piece=piece, bones_m=bones_m, pad_members=pad_members, own=own, joints=list(piece_joints.get(piece, {}).values())):
             members = list(bones_m) + [m for fm in kept for m in fm] + pad_members
             F = Field(vox)
             for m in members:
@@ -1072,7 +1191,7 @@ def build(parts, hware, vox=VOX):
                 carve_panel(F, hware)
             for prev in fields.values():                                        # a later piece keeps GAP_PIECE from the earlier ones
                 np.maximum(F.d, GAP_PIECE - prev.d, out=F.d)
-            return F, finish_piece(F, own), len(members)
+            return F, finish_piece(F, own, joints), len(members)
 
         (F, (thin_cm3, crumbs, crumb_cm3), n_members), kept, rows, record = build_whole(make, films)
         for fm in kept:
@@ -1228,7 +1347,7 @@ def field_checks(d, xs, ys, zs):
 # ---------------------------------------------------------------------------
 # Checks of the pieces (revision 17) that read only the saved arrays (a dict like out/organic/field.npz), so that test_organic.py can damage a copy and expect them to fail
 # ---------------------------------------------------------------------------
-BED_NOT_SPLIT = {"main": "not split into printable pieces yet (docs/plans/rear-panel.md): its extents are reported, not judged"}
+BED_NOT_SPLIT = {"main": "printed as the segments organic_split.py cuts it into (revision 20, docs/plans/layer-split.md), and judged against the bed there"}
 GAP_WINDOW = 30.0                                              # mm: gap_checks measures the distance between two pieces up to this (farther is reported as "farther than")
 HEAD_PART = "psu_bulkhead"                                     # the part whose screw heads on its rear face the layer must leave reachable
 HEAD_CYL_R = (hw.UNC6_HEAD_D + hw.TOOL_PLAY) / 2               # 3.6: a 6-32 head's corridor (UNC6_HEAD_D and TOOL_PLAY are ASSUMPTIONS), which is also HEAD_R; it covers the M3 heads (hw.M3_HEAD_D)
@@ -1480,11 +1599,14 @@ def piece_checks(z):
 
 def saved_arrays(F, anchors, fields, parts, info=None):
     """The dict organic_frame.py saves as out/organic/field.npz: d (the union of the pieces, what every reader takes as the layer), the grid, the pads ((n, 6): centre and normal)
-    and their names, the pieces' names, the piece of each pad, one field per piece (d_<piece>) and the screw heads of HEAD_PART (screw_heads)."""
+    and their names, the pieces' names, the piece of each pad, one field per piece (d_<piece>) and the screw heads of HEAD_PART (screw_heads). Revision 20: the joints (joint_arrays)
+    and pad_segment, the segment of `main` each pad belongs to (an empty string for a pad of another piece)."""
     z = dict(d=F.d, xs=F.xs, ys=F.ys, zs=F.zs, pads=np.array([np.concatenate([a["q"], a["n"]]) for a in anchors]), names=np.array([a["name"] for a in anchors]),
              pieces=np.array(list(fields)), pad_piece=np.array([hw.ORGANIC_PADS[a["name"]][3] for a in anchors]), heads=screw_heads(parts))
     for piece, f in fields.items():
         z["d_" + piece] = f.d
+    z.update(joint_arrays(info["joints"] if info is not None else joint_frames(bone_members()[1])))     # revision 20, stage A: what organic_split.py cuts with
+    z["pad_segment"] = np.array([next((seg for seg, pads in SEGMENTS.items() if a["name"] in pads), "") for a in anchors], dtype=str)
     if info is not None:                                                          # revision 18: what the new checks and organic_strength.py's probes read
         z["carrier_box"] = np.array(carrier_box(parts), dtype=float)              # part C.6
         z["screws"] = np.asarray(info["heads"], dtype=float).reshape(-1, 8)       # part J.3: seat, axis out of the head, radius, height of each skeleton screw
@@ -1496,6 +1618,15 @@ def saved_arrays(F, anchors, fields, parts, info=None):
         z["probe_piece"] = np.array([p[0] for p in pr], dtype=str)
         z.update(member_arrays(info["film_rows"]))                               # revision 19, part E.3
     return z
+
+
+def joint_arrays(joints):
+    """The joints for field.npz (revision 20, stage A): joints ((n, 9): the knot's centre P, the bone's direction e, the screw's direction s), joint_names, joint_a and joint_b (the
+    segments on the bone's start and end sides), joint_head (the segment with the head), segments (SEGMENTS' names in the order they go on the skeleton)."""
+    names = list(joints)
+    return dict(joints=np.array([np.concatenate([joints[n]["P"], joints[n]["e"], joints[n]["s"]]) for n in names], dtype=float).reshape(-1, 9),
+                joint_names=np.array(names, dtype=str), joint_a=np.array([joints[n]["a"] for n in names], dtype=str), joint_b=np.array([joints[n]["b"] for n in names], dtype=str),
+                joint_head=np.array([joints[n]["head"] for n in names], dtype=str), segments=np.array(list(SEGMENTS), dtype=str))
 
 
 def member_id(rid):
@@ -1700,6 +1831,39 @@ def layer_clearance_checks(z):
     return out, fails
 
 
+DRIVER_HIT_MM3 = 1e-3                      # mm3: a part or a piece of hardware shares more than this with a joint's driver's way (the sketch's drivers_main)
+
+
+def joint_driver_checks(parts, hware, joints):
+    """Revision 20, stage A: the skeleton and the hardware in a driver's way to each joint's screw, on the exact solids: a cylinder of radius HEAD_R about the screw's axis from the knot's
+    surface (KNOT_R out from its centre) HEAD_REACH long may share no volume with any part or any piece of hardware, the keep-out zones (hw.KEEP_OUT: the room of the plugs, the
+    ports and the hoses) among them. joints: joint_frames' rows. No joint is a failure. The hoses, the cables and the layer itself are organic_split.py's (on the saved arrays). Returns (lines, failures)."""
+    import cadquery as cq
+    out, fails = [], []
+    if not joints:
+        return out, ["ORGANIC_JOINTS no joint: no driver's way is checked"]
+    solids = [(f"the part {p.name}", p.solid) for p in parts] + [(f"the hardware {k}", v) for k, v in hware.items()]
+    solids = [(n, v.val() if hasattr(v, "val") else v) for n, v in solids]
+    boxes = [(n, v, frame_v0.exact_box(v)) for n, v in solids]
+    out.append(f"Путь отвёртки к винту каждого стыка (ревизия 20): цилиндр радиуса {HEAD_R:g} мм от поверхности узла (в {KNOT_R:g} мм от его центра) на {HEAD_REACH:g} мм вдоль оси винта, "
+               f"с точными телами деталей каркаса и железа (зоны hw.KEEP_OUT под штекеры, порты и шланги в их числе):")
+    for name, j in joints.items():
+        a = np.asarray(j["P"], dtype=float) + np.asarray(j["s"], dtype=float) * KNOT_R
+        cyl = cq.Solid.makeCylinder(HEAD_R, HEAD_REACH, cq.Vector(*map(float, a)), cq.Vector(*map(float, j["s"])))
+        cb = frame_v0.exact_box(cyl)
+        hits = []
+        for n, v, b in boxes:
+            if b[0] > cb[1] or b[1] < cb[0] or b[2] > cb[3] or b[3] < cb[2] or b[4] > cb[5] or b[5] < cb[4]:
+                continue
+            vol = v.intersect(cyl).Volume()
+            if vol > DRIVER_HIT_MM3:
+                hits.append((n, vol))
+        out.append(f"  {name:8} от X {a[0]:6.1f}, Y {a[1]:6.1f}, Z {a[2]:6.1f} вдоль ({j['s'][0]:5.2f}, {j['s'][1]:5.2f}, {j['s'][2]:5.2f}): "
+                   + ("; ".join(f"{n} {v:.0f} мм³" for n, v in hits) if hits else "свободен"))
+        fails += [f"ORGANIC_JOINTS {name}: {n} stands in the driver's way ({v:.1f} mm3 of the cylinder of radius {HEAD_R:g} mm, {HEAD_REACH:g} mm out from the knot)" for n, v in hits]
+    return out, fails
+
+
 def check(F, anchors, parts, hware, lines, z):
     """Checks of the built layer. Returns (lines for the report, failures)."""
     import cadquery as cq
@@ -1751,6 +1915,9 @@ def check(F, anchors, parts, hware, lines, z):
     fails += ring_cut_failures(cuts)
     fails += bone_cut_failures(cuts, lines)
     out.append("")
+    j_lines, j_fails = joint_driver_checks(parts, hware, joint_frames(lines))
+    out += j_lines + [""]
+    fails += j_fails
     f_lines, f_fails = field_checks(F.d, F.xs, F.ys, F.zs)
     return out + f_lines, fails + f_fails
 

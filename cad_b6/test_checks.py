@@ -68,7 +68,7 @@ SECTIONS: list[tuple[str, object]] = []             # (title, function(hardware,
 # A run that records fewer fails (a section emptied, cut short or skipped would otherwise pass as "N/N cases as expected"), and
 # so does a section, or the prelude, that records none. A run that records more passes and says to raise this in the same commit.
 # Not in budgets.json: check_budgets.py --write rewrites that file from a run's record, and the pin must not follow a run down.
-EXPECTED_CASES = 328      # revision 18: 329 before; one more after the build's review (check 4 lost its only case with the sill: beam_front grown to 300 mm takes its place); 9 records went with the sill, the light strip, the window and check 22 (what they damaged is gone), 5 are new (the carrier's screws: stack, washer, check_bolts and its two damages); the rest have successors; 2 more for the pad's rule against washers (part C.5)
+EXPECTED_CASES = 330      # revision 20, stage A: 328 before; two more, the organic layer's joints in check 15's bill and their screw's fit (the insert and washer cases expect 117 and 106 now, the joints' 13 added). Revision 18: 329 before; one more after the build's review (check 4 lost its only case with the sill: beam_front grown to 300 mm takes its place); 9 records went with the sill, the light strip, the window and check 22 (what they damaged is gone), 5 are new (the carrier's screws: stack, washer, check_bolts and its two damages); the rest have successors; 2 more for the pad's rule against washers (part C.5)
 
 # the expensive operations, counted per process: the budget of the time to verify gates on these (check_budgets.py)
 COUNTS: collections.Counter = collections.Counter()
@@ -1897,14 +1897,28 @@ def s_screws(hardware, parts, base):
          r["failures"], "CHECK15 M3 x 20: 30 needed", "owner has 30")
     with patched(hw, "M3_INSERT_STOCK", 100):
         r = f.run_checks(hardware, parts, MEMO)
-    case("the owner has 100 inserts (the model needs 104; 108 before revision 18)", "CHECK15 104 M3 inserts needed, the owner has 100 and the model may use 0.8 of them (80)", r["failures"], "CHECK15 104 M3 inserts needed")
+    case("the owner has 100 inserts (the model needs 117: 104 in the skeleton's pilots and 13 in the organic layer's joints; 108 before revision 18)",
+         "CHECK15 117 M3 inserts needed, the owner has 100 and the model may use 0.8 of them (80)", r["failures"], "CHECK15 117 M3 inserts needed")
     with patched(hw, "M3_WASHER_STOCK", 100):
         r = f.run_checks(hardware, parts, MEMO)
-    case("the owner has 100 washers (the model needs 93; 97 before revision 18)", "CHECK15 93 M3 washers needed, the owner has 100", r["failures"], "CHECK15 93 M3 washers needed")
+    case("the owner has 100 washers (the model needs 106: 93 and the organic layer's 13 joints; 97 before revision 18)", "CHECK15 106 M3 washers needed, the owner has 100", r["failures"],
+         "CHECK15 106 M3 washers needed")
+    # revision 20 (docs/plans/layer-split.md, stage A): the organic layer's joints have no pilot in the solids and enter the bill by their count (hw.ORGANIC_JOINTS); check 15 itself, not run_checks
+    with patched(hw, "ORGANIC_JOINTS", tuple(f"joint_{k_}" for k_ in range(70))):
+        many_fails = []
+        many = f.check_screws(parts, hardware, many_fails)
+    today = base["screws"]["bill"].get(10, (0, {}))
+    check("the organic layer's joints count in check 15's bill: with 70 joints M3 x 10 is over its stock (16 pads + 70 = 86, 84 allowed); with today's 13 it passes with 29 (16 pads, 13 joints)",
+          many["bill"][10][0] == 86 and any("CHECK15 M3 x 10: 86 needed" in x for x in many_fails) and today[0] == 29 and today[1].get("organic joint") == 13
+          and today[1].get("organic pad") == 16 and not any("CHECK15 M3 x 10" in x for x in base["failures"]),
+          ("70 joints: 'CHECK15 M3 x 10: 86 needed'; today: M3 x 10 29 (organic pad 16, organic joint 13), no CHECK15 M3 x 10 failure",
+           f"70 joints: M3 x 10 {many['bill'][10][0]}, {[x for x in many_fails if 'M3 x 10' in x] or 'no failure'}; today: M3 x 10 {today[0]} {today[1]}"))
     with patched(hw, "M3_INSERT_LEN", 3.0):          # revision 15: the thread engaged is min(entry, the insert's length); an insert shorter than SCREW_ENGAGE_MIN fails every joint
         r = f.run_checks(hardware, parts, MEMO)
     case("the owner's inserts 3.0 mm long: no screw can engage 3.5 mm of thread", "CHECK15 beam_front: ... engages 3.00 mm of thread (the insert is 3 mm long), needs 3.5",
          r["failures"], "CHECK15 beam_front", "engages 3.00 mm of thread", "insert is 3 mm long")
+    case("  and the organic layer's joints fail by the same rule (revision 20: they have no pilot in the solids, their screw is judged by its count)",
+         "CHECK15 the organic layer's 13 joints (hw.ORGANIC_JOINTS): M3 x 10 engages 3.00 mm of thread", r["failures"], "CHECK15 the organic layer's 13 joints", "engages 3.00 mm of thread")
 
     def engaged_ok(rows):        # revision 15a: the engaged thread is min(entry, the insert's length), both sides of the min() present
         short = [r_ for r_ in rows if r_["entry"] < hw.M3_INSERT_LEN - 1e-9]
