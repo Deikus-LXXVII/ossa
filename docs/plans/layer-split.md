@@ -250,3 +250,19 @@ The sketch's table gave `rear_R` on its side as 252 x 251: that figure came from
 - `organic_manifest.json` is rewritten in the revision's commit.
 
 **Not checked in stage A:** that each segment can be brought to its place past the skeleton and the hardware (the reviewer's small calculation found a direction for each segment past its laps and pads, the skeleton left out; `front` has exactly one, along the board's normal); the strength of a segment handled alone; a joint under a measured load.
+
+## Stage B, first sketch: one segment exported for printing (22 Nov 2026)
+
+`docs/plans/sketches/segment_export_sketch.py` makes a segment's mesh from a finer grid than the layer's (run kept as `runs/30_segment_export_rail_R.txt`, picture `pictures/segment_rail_R.png`):
+
+1. the field of `main` round the segment is interpolated on a grid of 0.5 mm;
+2. outside the joints' zones a point is the segment's when the nearest solid voxel of `main` is; in a zone the whole knot is taken;
+3. each joint is cut exactly as the trial joint was: the half-lap with 0.5 mm at the tongue's tip and no gap on the faces the screw closes, the bore and the recess in the half with the head, the blind pilot in the other;
+4. each pad's bore and driver channel are cut again exactly, and nothing is left under the pad's face plane round the screw;
+5. the layer's mesher, the largest body, the triangles outward, the mesh turned to its position on the bed.
+
+Tried on the smallest segment, `rail_R`, with X up (both its screws upright, both holes opening upward, so no support stands in a hole): one closed body, 22.21 cm3 (22.3 on the layer's grid), 28 g; 37 x 140 mm on the bed, 21 tall. Measured on the mesh: the joint's bore 3.39 mm (asked 3.4; 3.27 to 3.46), the recess 7.80 (7.8), its floor 4.99 above the parting plane (5), the lap face within 0.012 mm of the plane; the pad's bore 3.49 (3.5), the driver channel 7.19 (7.2), the pad's seat within 0.2 mm of its plane. The file is `out/print/rail_R.stl` (not in the repository).
+
+What the sketch shows about printing it: the segment lies on the bed on 12 mm2 only. The pad's seat is not the lowest point of the piece: the rail passes below the pad's face plane beside the rib. 1940 mm2 faces down, which is most of the underside, so it prints on supports whichever way it lies, and the lap's face is among what faces down (the trial joint's third position, which printed without a problem).
+
+**Still to do in stage B:** the same for the seven larger segments (the corner pieces are about 250 x 300 x 320 mm, 190 million points at 0.5 mm: the grid's step or the way it is filled has to be chosen for them); the print position of each, by which holes face a support; small pits on the pad's knot in the picture, not yet looked at; the export, its checks and its tests in `cad_b6/organic_split.py`; the segments in `organic_manifest.py`.

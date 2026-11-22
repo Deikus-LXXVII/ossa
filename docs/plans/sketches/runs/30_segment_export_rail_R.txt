@@ -1,0 +1,8 @@
+rail_R: 1 joints (rail_R head), 1 pads (front_foot_R); grid 76 x 313 x 97 at 0.5 mm; on the layer's grid the segment is 22.3 cm3
+mesh: 82016 triangles, bodies before the largest was kept 1, open or doubled edges 0, volume 22.21 cm3 (28 g of PETG solid)
+  joint rail_R (head): lap face at +0.000 (-0.004..+0.012, 503 points); bore asked 3.4: 3.39 (3.27..3.46, 161 points); recess asked 7.8: 7.80 (7.71..7.92, 245 points); its floor 4.99 above the parting plane (asked 5)
+  pad front_foot_R: bore asked 3.5: 3.49 (3.38..3.55, 162 points); driver channel asked 7.2: 7.19 (7.16..7.22, 730 points); seat at -0.001 (-0.045..+0.193, 543 points)
+on the bed with x up: 36.7 x 140.1 mm, 21.4 tall; lying on the bed (within 0.3 mm) 12 mm2; facing down steeper than 45 degrees off the bed 1940 mm2 (what a support would stand under)
+  joint rail_R: the screw's axis 1 degrees off the vertical; its hole opens up
+  pad front_foot_R: the screw's axis 0 degrees off the vertical; the driver channel opens up
+saved out/print/rail_R.stl (4.1 MB)
