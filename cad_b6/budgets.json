@@ -6,7 +6,7 @@
   "what": "g of ABS at 4 walls / 20 % infill over every ABS part (frame_v0.mass_estimate); hard limit 90 % of hardware.ABS_STOCK_G"
  },
  "organic_cm3": {
-  "figure": 2321.1,
+  "figure": 2279.3,
   "margin": 0.02,
   "petg_stock_g": 4000.0,
   "what": "cm3 of the organic layer (voxels with d < 0 in out/organic/field.npz); hard limit: solid PETG (organic_frame.LAYER_RHO) at most 90 % of petg_stock_g, the 4 kg ordered on 16 Nov 2026 (docs/printer-and-materials.md, 'Stock and order of printing')"
@@ -14,24 +14,24 @@
  "suite": {
   "counts": {
    "frame_builds": 9,
-   "run_checks": 125,
+   "run_checks": 126,
    "cable_routings": 13,
    "cable_evaluations": 6,
    "zone_access_runs": 8,
    "drive_access_maps": 3
   },
   "count_margin": 0.1,
-  "wall_s": 347.3,
+  "wall_s": 367.4,
   "wall_margin": 0.25,
   "what": "the fast test_checks.py (out/test_checks/fast.json): counts of expensive operations gate, the wall time only warns",
-  "recorded_from": "fast run of 2026-11-18 18:48:02, 6 workers"
+  "recorded_from": "fast run of 2026-11-22 02:36:11, 6 workers"
  },
  "strength": {
-  "load_cases": 868,
+  "load_cases": 832,
   "count_margin": 0.1,
-  "wall_s": 1196.4,
+  "wall_s": 846.2,
   "wall_margin": 0.25,
   "what": "the full run of organic_strength.py (out/organic/strength.json): its load cases over every piece gate (more is a longer run, fewer is a push point or a probe lost), the pieces' wall time only warns; the size of what it solves follows the organic layer's volume, budgeted above",
-  "recorded_from": "load cases: full run of 2026-11-19 21:36:18 (revision 19); wall time: full run of 2026-11-19 04:59:25 (revision 19's run took 1950.6 s with blocks of 32 load cases and 1100.3 s with blocks of 64 on 20 Nov 2026; neither is recorded)"
+  "recorded_from": "full run of 2026-11-22 02:00:21"
  }
 }
