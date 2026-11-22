@@ -184,7 +184,7 @@ Ported from `docs/plans/sketches/split_layer_sketch.py`, which is the reference 
 - `film_list()`: the sketch's, film for film (the same seeds, counts, radii and sags): the two films between the bone over the card and the lip each in an inner part and an outer part of two strands; the front film between X -103 and 103, 9 strands and 8 cross-threads (`FRONT_FILM`); the right ring's film landing on the post above the post's seam.
 - `finish_piece`: for `main`, with the pads' bores, the head's recess of each joint: a cylinder of radius `frame_v0.M3_CB_D / 2` (3.9) about the screw's axis from `hw.ORGANIC_PAD_H` above the parting plane out to `KNOT_R + 3` (measured on the sketch's field: 62 to 82 voxels each). The clearance bore (3.4) and the insert's pilot (4.5) are two or three voxels wide on this grid and are not cut here: they belong to a segment's export (stage B), and the check of the screw's column below keeps their walls.
 - `saved_arrays`: `joints` (n x 9: P, e, s), `joint_names`, `joint_a`, `joint_b`, `joint_head`, `segments` (the names in `SEGMENTS`' order), `pad_segment` (per pad: its segment, an empty string for a pad of another piece).
-- `check()`: the skeleton and the hardware in a driver's way to each joint's screw, on the exact solids (the sketch's `drivers_main`): a cylinder of radius `HEAD_R` from the knot's surface, `HEAD_REACH` long, may share no volume with any part or any piece of hardware outside `hw.KEEP_OUT`. A hit is a failure `ORGANIC_JOINTS <joint>: <what> stands in the driver's way`. On the sketch all thirteen are free.
+- `check()`: the skeleton and the hardware in a driver's way to each joint's screw, on the exact solids (the sketch's `drivers_main`): a cylinder of radius `HEAD_R` from the knot's surface, `HEAD_REACH` long, may share no volume with any part or any piece of hardware. A hit is a failure `ORGANIC_JOINTS <joint>: <what> stands in the driver's way`. On the sketch all thirteen are free. (As specified this left out the keep-out zones of `hw.KEEP_OUT`, the room of the plugs, the ports and the hoses, as the sketch did; after the review they are judged too, and none is hit.)
 - `BED_NOT_SPLIT["main"]` now says that `main` is printed as the segments `organic_split.py` cuts it into and is judged there.
 - **What proves the port:** `d_main` of the new field equals the sketch's `out/split/a.npz` at every voxel outside the thirteen recesses, inside them the new field has no solid voxel, and `d_rear_panel` is equal everywhere; the film record of `main` is 56 strands and 27 cross-threads made, 2 taken out, none torn. Volume of `main`: 1977.0 cm3 less the recesses.
 
@@ -196,7 +196,7 @@ It imports `organic_frame`, reads `out/organic/field.npz` and nothing else (no C
 - **Loose bits.** A segment must be one face-connected body. Bits of it that are loose from its largest body, lie in a zone and are together under 20 mm3 belong to no segment (on the sketch: one voxel, 3 mm3, of `corner_L`); they are reported, and more than that is a failure.
 - **Segments** (`ORGANIC_SEGMENTS`): the names found are `SEGMENTS`'; each holds the pads it is meant to and no other (the pad's join point of `body_checks` lies in its body); a segment with no pad has at least three joints (`front` has six); in every joint the segment with the head goes on after its neighbour. The report gives each segment's volume, mass, pads and joints.
 - **Joints** (`ORGANIC_JOINTS`). The knot is whole: every grid point within `KNOT_R` less one voxel of the knot's axis over the lap is solid, but for the recess. The screw's column is whole: on the head's side every grid point within `M3_CB_D / 2 + PAD_HOLE_WALL` (6.0) of the screw's axis from the parting plane to `hw.ORGANIC_PAD_H` is solid; on the insert's side every one within `hw.M3_PILOT_D / 2 + PAD_HOLE_WALL` (4.35) down to `hw.M3_PILOT_DEPTH` and one voxel more. Measured on the sketch's field: all thirteen knots and columns whole (the columns hold 133 to 200 and 115 to 154 grid points).
-- **The driver's way** (`ORGANIC_JOINTS`). No solid voxel of any piece in the cylinder of radius `HEAD_R` about the screw's axis from the recess's end (`KNOT_R + 3`) to `KNOT_R + HEAD_REACH`; a cylinder with no grid point in it is a failure. No hose and no cable there either: the centre line of each (the field's strand arrays, read at steps of at most `STRAND_MARK_STEP`) keeps its own radius and `HEAD_R` from the screw's axis along that stretch. On the sketch: no voxel at any of the thirteen, and the nearest strand is 58.6 mm outside a cylinder (a card hose, at `rail_R`).
+- **The driver's way** (`ORGANIC_JOINTS`). No solid voxel of any piece in the cylinder of radius `HEAD_R` about the screw's axis from the recess's end (`KNOT_R + 3`) to `KNOT_R + HEAD_REACH`; a cylinder with no grid point in it is a failure. No hose and no cable there either: the surface of each (its centre line from the field's strand arrays, read at steps of at most `STRAND_MARK_STEP`, and its radius) stays out of that cylinder, taken from the knot's surface (`KNOT_R`) and with its ends. (As specified the rule read only the points of a centre line that lie along the stretch, so a hose that reached into the cylinder's end passed; changed after the review.) On the sketch: no voxel at any of the thirteen, and the nearest strand is 58.6 mm outside a cylinder (a card hose, at `rail_R`).
 - **The bed** (`ORGANIC_SEGMENTS`). A segment must fit `frame_v0.MAX_PART` in at least one of four positions (standing as on the case, on its side, on its back with the board's normal up, on its rear), turned about the vertical by some whole degree: both sides on the bed and the height, each the span of the voxels' centres plus the cube's own width along it, as `bed_fit` counts it. Every position's figures are reported. No segment is exempt. The sketch's table above is what to expect (its figures were taken on a sample of the voxels; the check takes them all).
 
 ### `test_organic.py`
@@ -213,3 +213,40 @@ Each new check gets a case on a damaged copy of the arrays, and each expected fa
 ### After the implementer
 
 The main session reruns the chain of the `verify` skill, the comparison with the sketch's field, and the full `organic_strength.py` (on the sketch: 5.2 MPa, 2.34 mm, 81 probes; its load cases become 1 + 320 + 2 x 81 = 483 for `main` and 349 for `rear_panel`, 832 against the 868 recorded, which the budget reads as probes lost: the budget is rewritten in a commit of its own, with the layer's volume). Then one review of the change, the commit, the budgets, the documents and the previews.
+
+## Stage A as built (22 Nov 2026)
+
+The implementer (Claude Opus) ported the sketch; the main session read the whole change, reran every script, and fixed what the review found.
+
+**The port is exact.** The new field's `d_main` equals the sketch's at every voxel outside the thirteen recesses (0 differ), the recesses hold no solid voxel (the sketch had 955 there), and `d_rear_panel` is equal value for value. `main` is 1973.8 cm3 (2507 g of PETG solid; 2015.5 before), the layer 2279.3 cm3 with the rear panel. Film record of `main`: 56 strands and 27 cross-threads made, 2 taken out (one strand cut and the cross-thread on it), none torn, 2 builds.
+
+**The segments** (`cad_b6/report_organic_split.txt`): eight bodies outside the zones, each touching one name; one loose voxel of `corner_L` (3.4 mm3) in a lap.
+
+| Segment | cm3 | g | Pads | Joints | Fits the bed |
+|---|---|---|---|---|---|
+| `rear_R` | 352.0 | 447 | 3 | 2 | standing 172 x 171, 252 tall; on its side 252 x 231, 87 tall |
+| `rear_L` | 377.6 | 480 | 3 | 2 | the same |
+| `rail_R` | 22.3 | 28 | 1 | 1 | every position |
+| `post_R` | 48.9 | 62 | 1 | 2 | every position |
+| `foot_L` | 89.6 | 114 | 2 | 4 | every position |
+| `corner_R` | 324.5 | 412 | 1 | 4 | on its side and on its back; not standing |
+| `corner_L` | 266.5 | 338 | 1 | 5 | on its side and on its back; not standing |
+| `front` | 492.5 | 625 | 0 | 6 | standing 256 x 255, 273 tall; on its back 232 x 287, 179 tall; Y up 273 x 287, 95 tall |
+
+The sketch's table gave `rear_R` on its side as 252 x 251: that figure came from the sample of voxels the sketch took; on all of them it is 252 x 231.
+
+**The joints.** All thirteen knots and screw columns are whole (every grid point solid). No voxel of the layer in a driver's way; the nearest hose or cable is 35.3 mm from a cylinder (a CPU hose; with the rule of before the review, which read only the strands alongside a way, the nearest was 58.6 mm, a card hose at `rail_R`); no skeleton part, hardware or keep-out zone in one on the exact solids. Four ways (`card_L`, `card_R`, `post_L`, `post_R`) run off the grid's front edge and are judged on the part inside it: no layer stands outside the grid, and the exact check takes the whole length.
+
+**The screws.** M3 x 10: 29 (16 pads, 13 joints) of the 84 allowed; washers 106 of 304; inserts 117 of 176; 115 screws in all. No skeleton part changed (`parts_manifest.py`: no differences).
+
+**Strength** (`organic_strength.py`, full run, 847 s): `main` 5.2 MPa and 2.35 mm at worst under the 30 N pushes, 0.25 MPa under its own weight; its 81 probes all pushed, at most 4.6 MPa and 0.99 mm; `rear_panel` as before (6.4 MPa, 0.96 mm). It passes. The joints are solid knots in that run. Load cases 832 (868 recorded): the budget is rewritten in its own commit.
+
+**The review** (a Claude Opus subagent: Grok is paused until 24 Nov 2026) found no defect in the cut, the joints' frames, the masks, the bed positions or the films, and ran the checks on damaged copies of its own. What it found, and what was done:
+
+- Paths of the new checks with no test case (the exact check of the drivers' ways among them): fifteen cases added. `test_organic.py`: 104 cases, 82 with `--quick` (74 and 52 before; 31 added, one replaced). `test_checks.py`: 330 (328; the joints in the bill, and their screw's fit).
+- The hose rule and the keep-out zones, as noted in the specification above: both made stricter; both pass.
+- The screw's column on the head's side lies wholly inside the knot's mask today, so it judges nothing the knot check does not. It is kept for stage B, where the bore and the pilot are cut: the knot's mask must then leave them out.
+- `assembly_access.py` needed a bill entry for the joints' fastener row (it fails a row it has no rule for); its count comes from the same table as the row's, so it cannot fail. Left so, said in the code.
+- `organic_manifest.json` is rewritten in the revision's commit.
+
+**Not checked in stage A:** that each segment can be brought to its place past the skeleton and the hardware (the reviewer's small calculation found a direction for each segment past its laps and pads, the skeleton left out; `front` has exactly one, along the board's normal); the strength of a segment handled alone; a joint under a measured load.

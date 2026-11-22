@@ -20,9 +20,9 @@ The current layout is called B6.
 - The power supply sits under the board. The front I/O module sits in its carrier on the front beam.
 - Both hose pairs run inside the envelope, so nothing sticks out to snag.
 
-The case is 520.0 mm wide, 382.0 mm deep and 400.0 mm high. The depth is the skeleton's; the organic layer stands up to 24 mm in front of it. The skeleton itself stays inside |X| 229; the side-fan brackets reach the fans' inner face at |X| 235. Every part of the skeleton is 290 mm or shorter, to fit a 300 mm printer bed; the organic layer's piece `main` is not yet split into pieces that fit.
+The case is 520.0 mm wide, 382.0 mm deep and 400.0 mm high. The depth is the skeleton's; the organic layer stands up to 24 mm in front of it. The skeleton itself stays inside |X| 229; the side-fan brackets reach the fans' inner face at |X| 235. Every part of the skeleton is 290 mm or shorter, to fit a 300 mm printer bed; the organic layer's piece `main` is printed as eight segments joined by thirteen screwed half-lap joints, and each segment fits the bed in at least one position (`cad_b6/organic_split.py`).
 
-The skeleton is 36 printed parts: 2809.7 cm³, 2925.0 g solid, 1557.6 g at 4 walls and 20 % infill, of which the ABS is 1534.6 g. The organic layer is two pieces, counted in its own report: `main` 2015.5 cm³ (2560 g of PETG solid) and `rear_panel` 305.5 cm³ (388 g); the budget records 2321.1 cm³ for the two together (the report rounds each piece to 0.1 cm³). Revision 14a made the card's right-hand rest (`gpu_rest`) and the front I/O module's carrier (`front_io_carrier`) separate small parts, and put the CPU hose clip on the left fan's free corner. Revision 16 cut an open groove through the knee of `visor_arm_left` and `visor_arm_right` so the 360's screw at that end can pass its head. Revision 17 adds the layer's second piece, the rear panel, on four pads, 321 mm wide, printed upright and turned 45 degrees, and taken off before a drive comes out. Revision 18 removes the front sill and the light line, and holds the carrier by four M3 x 25 from below through `beam_front`. Revision 19 sets the bone over the card, `card`, 2.6 mm in front of the plane of the card's fans, runs the front film from the bone over the I/O module's carrier up to that bone, and keeps a window in the films over the card's power connector (X -25.5 to 47).
+The skeleton is 36 printed parts: 2809.7 cm³, 2925.0 g solid, 1557.6 g at 4 walls and 20 % infill, of which the ABS is 1534.6 g. The organic layer is two pieces, counted in its own report: `main` 1973.8 cm³ (2507 g of PETG solid) and `rear_panel` 305.5 cm³ (388 g); the budget records 2279.3 cm³ for the two together (the report rounds each piece to 0.1 cm³). Revision 14a made the card's right-hand rest (`gpu_rest`) and the front I/O module's carrier (`front_io_carrier`) separate small parts, and put the CPU hose clip on the left fan's free corner. Revision 16 cut an open groove through the knee of `visor_arm_left` and `visor_arm_right` so the 360's screw at that end can pass its head. Revision 17 adds the layer's second piece, the rear panel, on four pads, 321 mm wide, printed upright and turned 45 degrees, and taken off before a drive comes out. Revision 18 removes the front sill and the light line, and holds the carrier by four M3 x 25 from below through `beam_front`. Revision 19 sets the bone over the card, `card`, 2.6 mm in front of the plane of the card's fans, runs the front film from the bone over the I/O module's carrier up to that bone, and keeps a window in the films over the card's power connector (X -25.5 to 47).
 
 | Component | Model |
 |---|---|
@@ -39,12 +39,13 @@ The skeleton is 36 printed parts: 2809.7 cm³, 2925.0 g solid, 1557.6 g at 4 wal
 | `cad_b6/hardware.py` | The only place hardware dimensions and mounting coordinates live |
 | `cad_b6/frame_v0.py` | The skeleton, its checks, the report and the STEP export |
 | `cad_b6/rounding.py` | Rounds the skeleton's corners where the checks allow it |
-| `cad_b6/test_checks.py` | Damages the model on purpose to prove each check fails when it should (328 cases) |
+| `cad_b6/test_checks.py` | Damages the model on purpose to prove each check fails when it should (330 cases) |
 | `cad_b6/assembly_access.py`, `cad_b6/test_assembly.py` | Whether every screw can be driven, and one order of assembly: the 360 with its two arms is a bench group, and a part that only sits on another goes on after it (52 cases) |
 | `cad_b6/skeleton_screws.py` | The skeleton's screws (seat, axis, head, washer) that both `assembly_access.py` and the organic layer read |
 | `cad_b6/hoses.py`, `hose_routes.py` | Hose routes built from straight runs and constant-radius bends |
 | `cad_b6/strength.py` | Linear finite-element check of the skeleton, and plastic needed per infill |
 | `cad_b6/organic_frame.py`, `organic_strength.py`, `organic_manifest.py` | The organic outer layer as named pieces with their fixings, the strength check of each piece, and a fingerprint of each piece |
+| `cad_b6/organic_split.py` | The piece `main` cut at its thirteen joints into the eight segments it is printed as, and the checks of the segments, the joints and the drivers' ways |
 | `cad_b6/cables.py` | Eleven cable routes and their checks |
 | `cad_b6/fit_gauges.py` | Thin test plates that check the model's numbers against the real hardware |
 | `cad_b6/render_vtk.py`, `render_full.py`, `measure.py` | Offscreen renders (`render_full.py` draws the whole design from every side) and distance measurements |
@@ -62,7 +63,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
 .venv/bin/python cad_b6/frame_v0.py      # build, run every check, write the report and STEP
-.venv/bin/python cad_b6/test_checks.py   # 328 cases, worker processes, about 6 minutes; the record is out/test_checks/fast.json; prove the checks bite
+.venv/bin/python cad_b6/test_checks.py   # 330 cases, worker processes, about 6 minutes; the record is out/test_checks/fast.json; prove the checks bite
 .venv/bin/python cad_b6/test_checks.py --serial  # the same suite in one process; the record is out/test_checks/serial.json
 .venv/bin/python cad_b6/test_checks.py --diff out/test_checks/serial.json out/test_checks/fast.json  # compare two runs: the case lists must be identical
 .venv/bin/python cad_b6/test_runner.py   # the runner on a fake suite: a dropped or emptied section, a short --diff, a file that moves during the run, and, in worker processes, a section that raises or a worker that dies, all fail
@@ -70,15 +71,16 @@ python3 -m venv .venv
 .venv/bin/python cad_b6/check_budgets.py # one line per budget of the skeleton's ABS, the organic layer, the suite's counts and the strength run's load cases; exit 1 on a FAIL
 .venv/bin/python cad_b6/organic_trial.py # the boxed trial of the organic layer is one closed piece with its pad inside; writes out/organic/trial_base_mid_R.stl
 .venv/bin/python cad_b6/test_properties.py  # property tests of the helper functions; ends PASS (a known failure is listed, not hidden)
-.venv/bin/python cad_b6/test_organic.py  # 74 cases, 52 with --quick: the organic layer's checks fail when the field is damaged
+.venv/bin/python cad_b6/test_organic.py  # 104 cases, 82 with --quick: the organic layer's checks fail when the field is damaged
 .venv/bin/python cad_b6/zone_access.py   # plug zones free; bundles 52 mm and 72 mm, and 52 mm and 56 mm with the layer; a hand, 50 mm without the layer and 44 mm with it
 .venv/bin/python cad_b6/assembly_access.py  # about 3 minutes: every screw against the assumed tools; the 360 with its two arms is a bench group, and a node in SITS_ON goes on after what it sits on; writes the order to out/assembly/order.md; exit 0 when that order drives every screw, exit 1 when a screw cannot be driven, no order exists, the order fails the same check, or a bench group or SITS_ON names a node that is not one (tests: cad_b6/test_assembly.py, 52 cases)
 .venv/bin/python cad_b6/parts_manifest.py --expect <parts>  # exit 1 names any part or hardware solid that changed outside the list
 .venv/bin/python cad_b6/organic_manifest.py --expect <pieces>  # exit 1 names any piece of the organic layer that changed outside the list
+.venv/bin/python cad_b6/organic_split.py  # a few seconds, after organic_frame.py: cuts `main` into its segments; exit 1 if a segment is not one body, a joint or a driver's way is not whole and free, or a segment fits the bed in no position
 .venv/bin/python cad_b6/render_vtk.py    # previews/b6_v0_*.png
 .venv/bin/python cad_b6/render_full.py   # previews/b6_full_*.png, the whole design
 .venv/bin/python cad_b6/render_blender.py # meshes for the Blender render (cad_b6/blender_scene.py, previews/b6_render_*.png)
-.venv/bin/python cad_b6/organic_strength.py  # about 18 minutes on the Mac (1100 s on 20 Nov 2026, 1075 s of it the piece `main`; 1950 s before its load cases were solved 64 at a time): judges each piece, a 30 N push and a probe on each film strand and cross-thread; run once per revision, not after every edit; exits with an error if a push is over the allowable stress or the piece moves more than 5 mm
+.venv/bin/python cad_b6/organic_strength.py  # about 15 minutes on the Mac (847 s on 22 Nov 2026, 826 s of it the piece `main`; 1100 s on 20 Nov 2026; 1950 s before its load cases were solved 64 at a time): judges each piece, a 30 N push and a probe on each film strand and cross-thread; run once per revision, not after every edit; exits with an error if a push is over the allowable stress or the piece moves more than 5 mm
 .venv/bin/python cad_b6/strength.py 7 2  # strength and plastic, about 3.5 minutes on Apple silicon (Accelerate through the macldlt package)
 ```
 
@@ -120,8 +122,8 @@ A separate check keeps each contact face at 97 % of its area or more after round
 ## Not done yet
 
 - The rear panel's upright print is not tried.
-- `main` is still not split into printable pieces.
-- The layer in PETG: the owner printed the trial piece (`cad_b6/organic_trial.py`, `out/organic/trial_base_mid_R.stl`) on 18 Nov 2026 and found no problem with the surface's steps, the supports or the strength (`docs/printer-and-materials.md`). The piece `main` still has to be split into pieces that fit the bed.
+- `main` is cut into its eight printable segments in the model (revision 20, stage A), and the owner's trial prints of one joint showed no problem (22 Nov 2026). Not done (stage B): the export of each segment for printing with the joint's bore and insert pilot, and the print position of each.
+- The layer in PETG: the owner printed the trial piece (`cad_b6/organic_trial.py`, `out/organic/trial_base_mid_R.stl`) on 18 Nov 2026 and found no problem with the surface's steps, the supports or the strength (`docs/printer-and-materials.md`).
 - The front I/O module's real dimensions.
 - The pilot's diameter of 4.5 mm comes from the ladder C2 printed in PETG (the owner, 18 Nov 2026: the inserts sit best in 4.5 to 4.6 mm; before that it was the maker's 4.4). The skeleton is ABS: the figure is confirmed on the first small ABS part.
 - The second pass of the fit gauges with the PC apart (G1, G2, G3, G4a, G4b) and the coupons C1 and C2.
