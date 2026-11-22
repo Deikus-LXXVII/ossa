@@ -1,0 +1,32 @@
+solid 585786 voxels; in zones 33178; components outside the zones: 8
+  component 1: 245.57 cm3 touches ['corner_L']
+  component 2: 368.95 cm3 touches ['rear_L']
+  component 3: 72.77 cm3 touches ['foot_L']
+  component 4: 468.40 cm3 touches ['front']
+  component 5: 307.51 cm3 touches ['corner_R']
+  component 6: 40.08 cm3 touches ['post_R']
+  component 7: 18.24 cm3 touches ['rail_R']
+  component 8: 343.54 cm3 touches ['rear_R']
+per segment after naming:
+  rear_R      352.0 cm3, bodies 1
+  rear_L      377.6 cm3, bodies 1
+  rail_R       22.5 cm3, bodies 1
+  post_R       48.9 cm3, bodies 1
+  foot_L       89.8 cm3, bodies 1
+  corner_R    325.0 cm3, bodies 1
+  corner_L    267.3 cm3, bodies 2, the rest 3 mm3
+  front       494.0 cm3, bodies 1
+voxels labelled otherwise than the sketch's cut: 0
+lip_L    column: head side 179/179, insert side 126/126; halves by grid points 1.00 1.00; recess takes 71 voxels; nearest hose or cable to the driver's cylinder: inf mm ()
+card_L   column: head side 133/133, insert side 139/139; halves by grid points 1.00 1.00; recess takes 77 voxels; nearest hose or cable to the driver's cylinder: inf mm ()
+low_L    column: head side 167/167, insert side 115/115; halves by grid points 1.00 1.00; recess takes 78 voxels; nearest hose or cable to the driver's cylinder: 137.9 mm (cable fan_left[0])
+post_L   column: head side 169/169, insert side 141/141; halves by grid points 1.00 1.00; recess takes 72 voxels; nearest hose or cable to the driver's cylinder: inf mm ()
+rail_L   column: head side 150/150, insert side 138/138; halves by grid points 1.00 1.00; recess takes 82 voxels; nearest hose or cable to the driver's cylinder: 201.3 mm (cable fan_left[0])
+sweep_L  column: head side 167/167, insert side 150/150; halves by grid points 1.00 1.00; recess takes 76 voxels; nearest hose or cable to the driver's cylinder: inf mm ()
+lip_R    column: head side 179/179, insert side 134/134; halves by grid points 1.00 1.00; recess takes 71 voxels; nearest hose or cable to the driver's cylinder: inf mm ()
+card_R   column: head side 148/148, insert side 154/154; halves by grid points 1.00 1.00; recess takes 71 voxels; nearest hose or cable to the driver's cylinder: inf mm ()
+low_R    column: head side 164/164, insert side 115/115; halves by grid points 1.00 1.00; recess takes 78 voxels; nearest hose or cable to the driver's cylinder: 98.3 mm (hose gpu[0])
+post_R   column: head side 169/169, insert side 137/137; halves by grid points 1.00 1.00; recess takes 75 voxels; nearest hose or cable to the driver's cylinder: inf mm ()
+rail_R   column: head side 200/200, insert side 137/137; halves by grid points 1.00 1.00; recess takes 62 voxels; nearest hose or cable to the driver's cylinder: 58.6 mm (hose gpu[1])
+sweep_R  column: head side 163/163, insert side 149/149; halves by grid points 1.00 1.00; recess takes 72 voxels; nearest hose or cable to the driver's cylinder: inf mm ()
+tie3_L   column: head side 167/167, insert side 142/142; halves by grid points 1.00 1.00; recess takes 70 voxels; nearest hose or cable to the driver's cylinder: inf mm ()
