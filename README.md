@@ -100,10 +100,6 @@ A separate check keeps each contact face at 97 % of its area or more after round
 - Cables are not planned.
 - No test prints: insert pull-out, the nylon snap fit and a bracket coupon are still to do.
 
-## Working with coding agents
-
-`CLAUDE.md` and `AGENTS.md` hold the working rules for agent sessions. `.claude/` holds a verification skill and a CAD subagent.
-
 ## Licence
 
 Ossa © 2026 Deikus-LXXVII. Licensed under [CC BY-NC-SA 4.0](LICENSE) (Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International).
