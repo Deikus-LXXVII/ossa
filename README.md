@@ -131,10 +131,6 @@ A separate check keeps each contact face at 97 % of its area or more after round
 - Eleven cable routes are drawn and checked, and eleven tie points for hook-and-loop straps shape them. The graphics card's power cable is 550 mm of 700, with a 2 mm straight and a 12 mm bend right behind the plug in its last section (the owner's cable; the rest of the route keeps a bend of 35). The arch's top is at n 164 and the cable stands 25.4 mm behind the front plane. The owner's permission of up to 11 mm in front of that plane stays and is not needed.
 - The tools `assembly_access.py` uses are assumptions until the owner names his.
 
-## Working with coding agents
-
-`CLAUDE.md` and `AGENTS.md` hold the working rules for agent sessions. `.claude/` holds a verification skill and a CAD subagent.
-
 ## Licence
 
 Ossa © 2026 Deikus-LXXVII. Licensed under [CC BY-NC-SA 4.0](LICENSE) (Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International).
